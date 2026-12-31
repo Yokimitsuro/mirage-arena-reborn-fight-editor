@@ -1,0 +1,102 @@
+// What the page works out by itself: node --test
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { mistakes, outline } from "../web/lua.js";
+import { curve, fromMap, putIn, readScene, toMap, viewAt, writeOver } from "../web/scene.js";
+import { readRound, Text, writeRound } from "../web/text.js";
+import { en } from "../web/words/en.js";
+import { es } from "../web/words/es.js";
+import { GROUPS, ME_WORDS } from "../web/words/moves.js";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const library = fs.readFileSync(path.join(ROOT, "fightkit/Library.lua"), "utf8");
+const near = (one, other) => one.forEach((value, i) => assert.ok(Math.abs(value - other[i]) < 1e-9, `${one} / ${other}`));
+
+function code(folder = path.join(ROOT, "web")) {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap(one => {
+    const file = path.join(folder, one.name);
+    return one.isDirectory() ? (one.name === "words" ? [] : code(file)) : one.name.endsWith(".js") ? [fs.readFileSync(file, "utf8")] : [];
+  });
+}
+
+test("everything it says is in both languages", () => {
+  const all = code().join("\n"), used = new Set([...all.matchAll(/\bt\(\s*"([^"]+)"/g)].map(found => found[1]));
+  for (const [, choice] of all.matchAll(/\bt\(([^()]*\?[^()]*)/g)) for (const [, word] of choice.matchAll(/[?:]\s*"(\w+)"/g)) used.add(word);
+  assert.deepEqual([...used].filter(key => !(key in en) || !(key in es)), []);
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(es).sort());
+  const gaps = text => [...new Set(String(text).match(/\{\w+\}/g) ?? [])].sort();
+  for (const key of Object.keys(en)) assert.deepEqual(gaps(es[key]), gaps(en[key]), key);
+});
+
+test("the help has what a script can ask for, and nothing else", () => {
+  const there = new Set([...library.matchAll(/^function Me:([a-z]\w*)/gm)].map(found => found[1]));
+  assert.deepEqual([...ME_WORDS].filter(word => !there.has(word)), []);
+  assert.deepEqual([...there].filter(word => !ME_WORDS.has(word)), []);
+  for (const [put] of GROUPS.flatMap(([, rows]) => rows)) assert.deepEqual(mistakes(put.replace(/…|\.\.\./g, "").trim() + "\n"), [], put);
+});
+
+test("mistakes of a script", () => {
+  assert.deepEqual(mistakes(library), []);
+  for (const right of ["", "return", "return 1,2;", 'x = a and not b or -c^2 .. "d"', "(f or g)(1)", "for i = 1, 3 do f(i) end", "a.b[1]:d{1,2;x=3}.e = function(...) return ... end", "--[[ a\nb ]] x = [==[ ]] ]==]"])
+    assert.deepEqual(mistakes(right), [], right);
+  for (const [wrong, line] of [['boss.move("a", function(me)\n me:wait(1)\n', 2], ["x = = 3", 1], ["if a then b() else c() end end", 1], ["me.wait", 1], ["f() = 3", 1], ["\nlocal a = \"abc\nx=1", 2], ["boss.phase(100, { a = 1 b = 2 })", 1], ["x = @", 1]])
+    assert.equal(mistakes(wrong)[0]?.line, line, wrong);
+});
+
+test("the numbers of a script are found where they are", () => {
+  const said = outline('boss.health = 2500\nboss.phase(50, { combo = 2, Mine = 1 })\nboss.move("Mine", function(me) me:wait(1) end)\n');
+  assert.deepEqual(said.moves, ["Mine"]);
+  assert.deepEqual(said.phases.map(phase => phase.moves.map(move => move.name)), [["combo", "Mine"]]);
+  assert.ok(said.uses.some(use => use.whose === "me" && use.name === "wait" && use.line === 3));
+});
+
+test("a change leaves the rest of a text as it was", () => {
+  const written = "# Mine\r\nName : One    # its name\r\n\r\nround: Flood\r\n\r\n", text = new Text(written);
+  assert.equal(String(text), written);
+  text.set("name", "Another one").set("stars", "3", ["name"]);
+  assert.equal(String(text), "# Mine\r\nName: Another one  # its name\r\nstars: 3\r\n\r\nround: Flood\r\n\r\n");
+  text.set("stars", "");
+  assert.equal(text.get("stars", "none"), "none");
+});
+
+test("rounds, read and written", () => {
+  assert.deepEqual(readRound("Flood x4, Bruiser / Master Eraqus"), [[{ name: "Flood", count: 4 }, { name: "Bruiser", count: 1 }], [{ name: "Master Eraqus", count: 1 }]]);
+  assert.equal(writeRound(readRound("Flood x4,Bruiser then  Scrapper x2")), "Flood x4, Bruiser then Scrapper x2");
+});
+
+const SCENE = "scene 240\n  0 camera boss 1 1 3 sees 0 1.4 0 angle 45   # From here.\n 60 spawn dark_flame 0 1 0\n 90 moves 2 1 3\n120 camera player 0 2 -3 sees 0 1 5\n 91 music\n";
+
+test("a scene goes on in order whatever is put in it", () => {
+  for (const [words, kind] of [["45 plays combo", "play"], ["0 white 20", "cue"], ["60 moves 0 1 3", "key"], ["200 camera boss 0 1 3 sees 0 1 0", "key"], ["90 sound 504881", "cue"], ["239 plays rush moving", "play"]]) {
+    const text = new Text(SCENE), at = putIn(text, words, kind);
+    assert.equal(text.lines[at].trim(), words);
+    const scene = readScene(text);
+    assert.deepEqual(scene.odd, [], words);
+    for (const rows of [scene.cameras.flatMap(camera => camera.keys), scene.plays, scene.cues.filter(cue => cue.what !== "spawn" && cue.what !== "music")])
+      rows.reduce((before, one) => { assert.ok(one.frame >= before, `${words}: ${text}`); return one.frame; }, 0);
+  }
+  const text = new Text(SCENE);
+  writeOver(text, 1, "0 camera boss 9 9 9 sees 0 1 0 angle 30");
+  assert.equal(text.lines[1], "  0 camera boss 9 9 9 sees 0 1 0 angle 30   # From here.");
+});
+
+test("a camera goes through its places and not past them", () => {
+  const times = [0, 30, 50, 90, 120], points = [0, 4, 4, -2, 7];
+  times.forEach((time, i) => assert.equal(curve(times, points, time), points[i]));
+  for (let time = 0; time <= 120; time++) {
+    const i = Math.max(0, times.findIndex(one => one >= time) - 1), value = curve(times, points, time);
+    assert.ok(value >= Math.min(points[i], points[i + 1]) - 1e-9 && value <= Math.max(points[i], points[i + 1]) + 1e-9, `${time}: ${value}`);
+  }
+  const [first] = readScene(new Text(SCENE)).cameras;
+  near(viewAt(first, 0).from, [1, 1, 3]);
+  near(viewAt(first, 90).from, [2, 1, 3]);
+});
+
+test("a place about somebody comes back as it went", () => {
+  const who = [3, 1, -4, 0.7];
+  near(fromMap(who, toMap(who, [1, 2, 3])), [1, 2, 3]);
+  near(toMap([0, 0, 0, Math.PI / 2], [0, 0, 1]), [1, 0, 0]);       // In front of who looks at the map's x.
+});

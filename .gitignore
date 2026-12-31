@@ -1,0 +1,5 @@
+# What each one has in their own computer.
+settings.json
+fightkit/fightkit.json
+__pycache__/
+*.half
