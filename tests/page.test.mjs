@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { readModel } from "../web/game/model.js";
+import { posed } from "../web/game/motion.js";
 import { mistakes, outline } from "../web/lua.js";
 import { curve, fromMap, putIn, readScene, toMap, viewAt, writeOver } from "../web/scene.js";
 import { readRound, Text, writeRound } from "../web/text.js";
@@ -99,4 +101,40 @@ test("a place about somebody comes back as it went", () => {
   const who = [3, 1, -4, 0.7];
   near(fromMap(who, toMap(who, [1, 2, 3])), [1, 2, 3]);
   near(toMap([0, 0, 0, Math.PI / 2], [0, 0, 1]), [1, 0, 0]);       // In front of who looks at the map's x.
+});
+
+// A model with three triangles: one that says its color, one that takes it and another way of being
+// drawn, and one among what lets see through.
+function madeModel() {
+  const bytes = new Uint8Array(0x1A0), data = new DataView(bytes.buffer), first = 0xA0;
+  bytes.set([..."PMO"].map(one => one.charCodeAt(0)));
+  data.setFloat32(24, 1, true);
+  let at = first;
+  const triangle = (attribute, color) => {
+    data.setUint16(at, 3, true);
+    bytes.set([0xFF, 6], at + 2);
+    data.setUint32(at + 4, 3 << 28 | (color === undefined ? 0 : 1 << 24) | 2 << 7, true);      // Three whole numbers of two bytes.
+    data.setUint16(at + 10, attribute, true);
+    at += 12;
+    if (color !== undefined) { data.setUint32(at, color, true); at += 4; }
+    [[0, 0, 0], [16384, 0, 0], [0, 16384, 0]].flat().forEach((one, i) => data.setInt16(at + 2 * i, one, true));
+    at += 18 + 2;
+  };
+  data.setUint32(16, at, true);
+  triangle(0, 0x80404080);
+  triangle(4);
+  at += 4;
+  data.setUint32(28, at, true);
+  triangle(0x50);
+  return bytes;
+}
+
+test("a model is drawn as the game does it", () => {
+  const { parts } = readModel(madeModel()), [solid, both, glow] = parts;
+  assert.equal(parts.length, 3);
+  assert.deepEqual([solid, both, glow].map(one => [one.second, one.join, one.both, one.hides]), [[false, "solid", false, true], [false, "solid", true, true], [true, "glow", false, true]]);
+  const color = part => [...part.corners.subarray(5, 9)];
+  near(color(solid), [1, 0.5, 0.5, Math.fround(128 / 255)]);      // 128 is as the picture has it; of what hides, 255.
+  near(color(both), color(solid));
+  assert.deepEqual([...posed(solid, null).subarray(12, 15)], [0.5, 0, 0]);
 });

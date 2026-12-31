@@ -32,7 +32,7 @@ export function finishPage() {
     fill(root, section(t("finish"), h("p", t("finishHelp")),
       wrong.length ? [h("p.bad", t("fixFirst")), wrong.map(problemRow)] : null,
       button(going ? t("making") : t("makeIt"), run, { kind: "main big", disabled: going || wrong.length > 0 })),
-    section(t("platforms"), h("p.quiet", t("platformsHelp")), h("div.platforms", PLATFORMS.map(one => platform(one, (done?.platforms ?? now ?? {})[one[0]] ?? { ready: false, missing: [], needs: "openkh", warnings: [] })))),
+    section(t("platforms"), h("p.quiet", t("platformsHelp")), h("div.platforms", PLATFORMS.map(one => platform(one, (done?.platforms ?? now ?? {})[one[0]] ?? { ready: false, missing: [], needs: "manager", warnings: [] })))),
     done?.package ? section(t("theFile"), h("p", h("b", done.package.file.split(/[\\/]/).pop()), ` · ${size(done.package.bytes)}`), h("p.quiet", done.package.file), h("p", t("theFileHelp")), h("p", t("everybodyNeedsIt")), button(t("openFolder"), () => doing(() => server("show_package")), { kind: "main" })) : null);
   }
   let now = null;

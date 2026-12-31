@@ -7,7 +7,7 @@ export const en = {
   fightEditor: "Fight Editor", homeHelp: "Make fights for the Mirage Arena without touching the game. What you make here is ready for Steam, Epic, Switch and Switch 2.", newMod: "New mod", openMod: "Open a mod",
   openModHelp: "A mod is a folder with one fight or more. Everything is saved as you work.", recent: "Recent", noRecent: "The ones you open will be here.", another: "Open another mod", chooseFolder: "Choose the mod's folder",
   gameFound: "The game's files are here", gameMissing: "The game's files are missing", gameFilesHelp: "They let you see the maps and the characters, and make bosses and maps of your own. You can make fights without them too, only without pictures.",
-  settingsHelp: "The editor reads these two folders and never writes in them.", data: "Files extracted with OpenKH", dataHelp: "The “bbs” folder that OpenKH extracts from the game: it has “arc” in it.", packages: "Game folder", packagesHelp: "The Image/dt folder of the Steam or Epic game, with the .hed and .pkg files.",
+  settingsHelp: "The editor reads these two folders and never writes in them.", data: "Files extracted from the game", dataHelp: "The folder where your mod manager, or any other tool, left the game’s files: it has “arc” in it.", packages: "Game folder", packagesHelp: "The Image/dt folder of the Steam or Epic game, with the .hed and .pkg files.",
   folder: "Folder", folderHelp: "An empty folder for the mod. It is made if it is not there.", title: "Title", titleExample: "My fights", author: "Author", description: "Description", usualDescription: "A fight for the online Mirage Arena. It needs Mirage Arena Reborn.",
   aboutMod: "About the mod", aboutModHelp: "This is what the mod manager shows.", openFolder: "Open the folder",
 
@@ -77,7 +77,7 @@ export const en = {
   mapHas: "{players} places for players and {enemies} for enemies.",
 
   finish: "Finish", finishHelp: "It checks everything, makes the pictures, the effects and each platform's files ready, and leaves the mod in one file. You can do it as often as you like.", fixFirst: "This has to be fixed first:", makeIt: "Make the mod", making: "Making it…", platforms: "Platforms",
-  platformsHelp: "You make it once. Only the way to install it changes.", notYet: "Not made yet", install_openkh: "Ready. It is installed with OpenKH, like any mod.", "install_openkh-nx": "Ready. It is installed with the Switch mod manager (OpenKH-NX), because it has game files: a boss, a map or pictures of its own.",
+  platformsHelp: "You make it once. Only the way to install it changes.", notYet: "Not made yet", install_manager: "Ready. It is installed with your mod manager, like any other.", install_console_manager: "Ready. It is installed with a mod manager for the console, because it has game files: a boss, a map or pictures of its own.",
   install_copy: "Ready. Copying its folder to the SD card is enough.", warning_names: "These names may fail on the console; use plain letters, digits, - and _: {files}", warning_twins: "Only the capitals tell these files apart, and that does not work on the console: {files}", theFile: "The file", theFileHelp: "It is the same one for every platform: you can publish it as it is.",
   everybodyNeedsIt: "Other players see the room even if they do not have it, but they need it installed to enter, along with Mirage Arena Reborn.",
   needsGame: "This needs the game's files: say where they are with the ⚙ button above.",

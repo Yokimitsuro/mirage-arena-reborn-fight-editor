@@ -11,7 +11,7 @@ You need Windows, [Python 3.8 or later](https://www.python.org/downloads/) (tick
 1. Download this repository and unzip it anywhere.
 2. Open `Start.cmd`. The editor opens in your browser; close the black window when you have done.
 3. Press the button for the game's files and say where they are:
-   - the files of Birth by Sleep extracted with OpenKH (the folder that has `arc` and `lua`), and
+   - the files extracted from Birth by Sleep (the folder that has `arc` and `lua`; many mod managers can extract them), and
    - the game's own `Image/dt` folder.
 
 The third step is what lets you see the maps and the characters, and make bosses and maps of your own. Without it you can still make fights with what the Arena already has. The editor only reads those two folders.
@@ -45,8 +45,8 @@ Everything is kept in plain text files that you can also edit by hand: each page
 
 | | |
 |---|---|
-| Steam, Epic Games | With OpenKH Mod Manager, like any other mod |
-| Switch, Switch 2 | Copy its `atmosphere` or `kaihen` folder to the SD card. If the fight brings its own boss, map or pictures, use the Switch mod manager (OpenKH-NX) instead: the editor tells you which |
+| Steam, Epic Games | With your mod manager, like any other mod |
+| Switch, Switch 2 | Copy its `atmosphere` or `kaihen` folder to the SD card. If the fight brings its own boss, map or pictures, use a mod manager for the console instead: the editor tells you which |
 
 Everybody in the room needs Mirage Arena Reborn and the same version of the fight.
 

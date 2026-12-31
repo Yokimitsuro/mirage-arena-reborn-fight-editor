@@ -108,13 +108,15 @@ export function pose(model, motion, frame, stay = true) {
   return { places, moves: places.map((place, i) => multiply(place, back[i])) };
 }
 
-// The corners of a part (model.js) where those moves take them: x y z, u v, r g b a.
-export const DRAWN = 9;
+// The corners of a part (model.js) where those moves take them: x y z, u v, r g b a, and where they
+// face, which only what shines needs.
+export const DRAWN = 12;
 export function posed(part, moves, out = new Float32Array(part.count * DRAWN)) {
   const from = part.corners;
   for (let i = 0; i < part.count; i++) {
     const a = i * VERTEX, b = i * DRAWN, x = from[a], y = from[a + 1], z = from[a + 2];
     let px = 0, py = 0, pz = 0;
+    if (part.shines) out.set(faced(from, a, moves), b + 9);
     if (!moves) { px = x; py = y; pz = z; } else
       for (let k = 0; k < 4; k++) {
         const share = from[a + 13 + k];
@@ -130,9 +132,14 @@ export function posed(part, moves, out = new Float32Array(part.count * DRAWN)) {
   return out;
 }
 
-// The one of waiting, by the number that nearly all give it.
+function faced(from, a, moves) {
+  const way = [from[a + 17], from[a + 18], from[a + 19]], m = moves && (moves[from[a + 9]] ?? moves[0]);      // The bone it follows most.
+  return m ? [0, 1, 2].map(k => m[k] * way[0] + m[4 + k] * way[1] + m[8 + k] * way[2]) : way;
+}
+
+// The one of waiting, by the numbers that they give it.
 export function idleOf(motions) {
-  const found = ["010", "011", "001"].map(name => motions.find(motion => motion.name === name)).find(Boolean);
+  const found = ["010", "011", "001", "002"].map(name => motions.find(motion => motion.name === name)).find(Boolean);
   if (found) readMotion(found);
   return found ?? null;
 }

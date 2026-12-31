@@ -2,9 +2,12 @@
 import { DRAWN, idleOf, pose, posed, readMotion } from "../game/motion.js";
 import { mapOf, figureOf } from "../game/load.js";
 import { Painter, linesOf } from "./painter.js";
-import { add, axes, less, long, moved, onGround, placed, seen, times } from "./matrix.js";
+import { add, apply, axes, less, long, moved, onGround, placed, seen, times } from "./matrix.js";
 
-const BACK = [0.05, 0.07, 0.12, 1], GRID = [0.35, 0.45, 0.65, 0.5];
+const BACK = [0.15, 0.18, 0.26, 1], GRID = [0.5, 0.6, 0.8, 0.5], STEPS = 30;       // Of the game, in a second.
+const ARROW = [[0, 0.9], [-0.5, -0.5], [0, -0.2], [0, 0.9], [0, -0.2], [0.5, -0.5]], ARROW_HIGH = 0.05;
+const PLAYER = [0.35, 0.78, 1, 0.9], ENEMY = [1, 0.42, 0.48, 0.9];
+const MAP_LEAST = 31 / 255;                // The game lets more of a map be seen than of who is in it.
 
 export class Orbit {                       // The camera of who looks round.
   constructor(given = {}) {
@@ -56,6 +59,7 @@ export class Stage {
     this.looks = new Map();                // The pictures that are in the card, by what they are.
     this.grid = this.painter.mesh(linesOf(Array.from({ length: 21 }, (_, i) => i - 10).flatMap(i => [[[i, 0, -10], [i, 0, 10], GRID], [[-10, 0, i], [10, 0, i], GRID]])));
     this.lines = this.painter.mesh(new Float32Array(0));
+    this.arrows = this.painter.mesh(new Float32Array(0));
   }
 
   look(picture) {
@@ -70,10 +74,11 @@ export class Stage {
     if (this.mapName !== name) return;      // Another one was asked for meanwhile.
     for (const piece of this.pieces) this.painter.forget(piece.mesh);
     this.map = map;
-    this.pieces = (map?.places ?? []).flatMap(({ model, at, turn, size, sky }) => {
-      const place = placed(at, turn, size);
-      return model.parts.map(part => ({ mesh: this.painter.mesh(posed(part, null)), place, sky, blends: part.blends,
-        picture: this.look(map.pictures.get(model.textures[part.texture]?.name)) }));
+    this.pieces = (map?.places ?? []).flatMap(({ model, at, turn, size, sky, first, last }) => {
+      const place = placed(at, turn, size), middle = apply(place, model.middle), mirrored = size[0] * size[1] * size[2] < 0;
+      return model.parts.map(part => ({ mesh: this.painter.mesh(posed(part, null)), sky, second: part.second, middle, order: first ? Infinity : last ? -Infinity : null,
+        slide: map.slides.get(model.textures[part.texture]?.name), given: { place, mirrored, join: part.join, both: part.both, hides: !part.second || first, least: MAP_LEAST,
+          picture: this.look(map.pictures.get(model.textures[part.texture]?.name)) } }));
     });
   }
 
@@ -88,8 +93,8 @@ export class Stage {
     const figure = await figureOf(code).catch(() => null);
     if (this.figures.get(slot)?.code !== code || !figure) return made;
     made.figure = figure;
-    made.parts = figure.model.parts.map(part => ({ part, corners: new Float32Array(part.count * DRAWN), mesh: this.painter.mesh(new Float32Array(0)),
-      picture: this.look(figure.pictures.get(part.texture)) }));
+    made.parts = figure.model.parts.map(part => ({ part, corners: new Float32Array(part.count * DRAWN), mesh: this.painter.mesh(new Float32Array(0)), slide: figure.model.textures[part.texture]?.slide,
+      given: { join: part.join, both: part.both, hides: part.hides, shines: part.shines, picture: this.look(figure.pictures.get(part.texture)) } }));
     this.pose(slot, null);
     return made;
   }
@@ -115,17 +120,31 @@ export class Stage {
     this.painter.change(this.lines, linesOf(rows));
   }
 
+  // Where each starts, as arrows on the ground: [x, y, z, where he looks].
+  setPlaces({ players, enemies }) {
+    const arrow = color => ([x, y, z, turn]) => ARROW.flatMap(([side, ahead]) =>
+      [x + Math.cos(turn) * side + Math.sin(turn) * ahead, y + ARROW_HIGH, z - Math.sin(turn) * side + Math.cos(turn) * ahead, 0, 0, ...color, 0, 0, 0]);
+    this.painter.change(this.arrows, Float32Array.from([...players.flatMap(arrow(PLAYER)), ...enemies.flatMap(arrow(ENEMY))]));
+  }
+
+  // As the game does it: what is behind all, what is solid and, from far to near, the rest.
   // more(painter) draws after it, with the same camera.
   draw(camera, more) {
-    const { painter } = this, shape = painter.fit();
-    painter.start(seen(camera, shape), this.back);
+    const { painter } = this, shape = painter.fit(), steps = performance.now() / 1000 * STEPS;
+    const one = ({ mesh, slide, given }, more) => painter.draw(mesh, { ...given, slide: slide?.map(speed => speed * steps % 1), ...more });
+    painter.start(seen(camera, shape), axes(camera), this.back);
     if (!this.pieces.length && this.floor !== false) painter.draw(this.grid, { lines: true, join: "over" });
-    for (const piece of this.pieces) if (piece.sky) painter.draw(piece.mesh, { picture: piece.picture, place: moved(camera.from, 0), join: piece.blends ? "over" : "solid", least: 0, over: true });
-    for (const piece of this.pieces) if (!piece.blends && !piece.sky) painter.draw(piece.mesh, { picture: piece.picture, place: piece.place });
-    for (const one of this.figures.values())
-      if (!one.hidden) for (const { mesh, picture } of one.parts) painter.draw(mesh, { picture, place: moved(one.at, one.turn), shaded: 0.45, color: one.color });
-    for (const piece of this.pieces) if (piece.blends && !piece.sky) painter.draw(piece.mesh, { picture: piece.picture, place: piece.place, join: "over" });
+    for (const piece of this.pieces) if (piece.sky) one(piece, { place: moved(camera.from, 0), over: true });
+    for (const piece of this.pieces) if (!piece.second && !piece.sky) one(piece);
+    const rest = this.pieces.filter(piece => piece.second && !piece.sky).map(piece => ({ far: piece.order ?? long(less(piece.middle, camera.from)), draw: () => one(piece) }));
+    for (const who of this.figures.values()) {
+      if (who.hidden) continue;
+      const more = { place: moved(who.at, who.turn), color: who.color }, far = long(less(add(who.at, who.figure?.model.middle ?? [0, 0, 0]), camera.from));
+      for (const part of who.parts) if (part.part.second) rest.push({ far, draw: () => one(part, more) }); else one(part, more);
+    }
+    for (const { draw } of rest.sort((a, b) => b.far - a.far || 0)) draw();
     more?.(painter, camera);
+    painter.draw(this.arrows, { join: "over", over: true });
     painter.draw(this.lines, { lines: true, join: "over", over: true });
   }
 

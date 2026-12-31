@@ -44,7 +44,7 @@ class Game:
 
     @property
     def data(self):
-        """The game's files, extracted with OpenKH, or None."""
+        """The files extracted from the game, or None."""
         folder = self.settings.get("data")
         return pathlib.Path(folder) if folder and (pathlib.Path(folder) / "arc/boss").is_dir() else None
 

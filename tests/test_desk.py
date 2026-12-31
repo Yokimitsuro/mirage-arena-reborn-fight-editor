@@ -104,7 +104,7 @@ class TheFourPlatforms(WithAMod):
         self.assertFalse(any(one["ready"] for one in self.desk.platforms().values()))
         result = self.finished()
         self.assertEqual({name: (one["ready"], one["needs"]) for name, one in result["platforms"].items()},
-                         {"steam": (True, "openkh"), "epic": (True, "openkh"), "switch": (True, "copy"), "switch2": (True, "copy")})
+                         {"steam": (True, "manager"), "epic": (True, "manager"), "switch": (True, "copy"), "switch2": (True, "copy")})
         with zipfile.ZipFile(result["package"]["file"]) as package:
             names = set(package.namelist())
         for start in ("assets/fights", *(f"{folder}/romfs/bbsonline/fights" for folder in checks.CONSOLES.values())):
@@ -127,7 +127,7 @@ class TheFourPlatforms(WithAMod):
         file.parent.mkdir(parents=True)
         file.write_bytes(b"ARC\0")
         platforms = self.finished()["platforms"]
-        self.assertEqual([one["needs"] for one in platforms.values()], ["openkh", "openkh", "openkh-nx", "openkh-nx"])
+        self.assertEqual([one["needs"] for one in platforms.values()], ["manager", "manager", "console_manager", "console_manager"])
 
     def test_names_that_a_console_does_not_find(self):
         file = self.folder / "assets/arc/boss/Mi jefe.arc"

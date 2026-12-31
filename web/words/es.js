@@ -7,7 +7,7 @@ export const es = {
   fightEditor: "Editor de combates", homeHelp: "Crea combates para el Coso virtual sin tocar el juego. Lo que hagas aquí sale listo para Steam, Epic, Switch y Switch 2.", newMod: "Mod nuevo", openMod: "Abrir un mod",
   openModHelp: "Un mod es una carpeta con uno o varios combates. Todo se guarda solo mientras trabajas.", recent: "Últimos", noRecent: "Aquí saldrán los que abras.", another: "Abrir otro mod", chooseFolder: "Elige la carpeta del mod",
   gameFound: "Se ven los archivos del juego", gameMissing: "Faltan los archivos del juego", gameFilesHelp: "Con ellos ves los mapas y los personajes, y puedes crear jefes y mapas propios. Sin ellos también puedes hacer combates, solo que sin imágenes.",
-  settingsHelp: "El editor lee estas dos carpetas y nunca escribe en ellas.", data: "Datos extraídos con OpenKH", dataHelp: "La carpeta «bbs» que saca OpenKH del juego: dentro tiene «arc».", packages: "Carpeta del juego", packagesHelp: "La carpeta Image/dt del juego de Steam o Epic, donde están los .hed y .pkg.",
+  settingsHelp: "El editor lee estas dos carpetas y nunca escribe en ellas.", data: "Archivos extraídos del juego", dataHelp: "La carpeta donde tu gestor de mods, u otro programa, dejó los archivos del juego: dentro tiene «arc».", packages: "Carpeta del juego", packagesHelp: "La carpeta Image/dt del juego de Steam o Epic, donde están los .hed y .pkg.",
   folder: "Carpeta", folderHelp: "Una carpeta vacía para el mod. Si no existe, se crea.", title: "Título", titleExample: "Mis combates", author: "Autor", description: "Descripción", usualDescription: "A fight for the online Mirage Arena. It needs Mirage Arena Reborn.",
   aboutMod: "Sobre el mod", aboutModHelp: "Esto es lo que enseña el gestor de mods.", openFolder: "Abrir la carpeta",
 
@@ -77,7 +77,7 @@ export const es = {
   mapHas: "{players} sitios para jugadores y {enemies} para enemigos.",
 
   finish: "Terminar", finishHelp: "Revisa todo, prepara las imágenes, los efectos y los archivos de cada plataforma y deja el mod en un solo archivo. Se puede repetir las veces que quieras.", fixFirst: "Antes hay que arreglar esto:", makeIt: "Preparar el mod", making: "Preparando…", platforms: "Plataformas",
-  platformsHelp: "Lo haces una vez. Solo cambia cómo se instala.", notYet: "Sin preparar todavía", install_openkh: "Listo. Se instala con OpenKH, como cualquier mod.", "install_openkh-nx": "Listo. Se instala con el gestor de mods de Switch (OpenKH-NX), porque trae archivos del juego: un jefe, un mapa o imágenes propias.",
+  platformsHelp: "Lo haces una vez. Solo cambia cómo se instala.", notYet: "Sin preparar todavía", install_manager: "Listo. Se instala con tu gestor de mods, como cualquier otro.", install_console_manager: "Listo. Se instala con un gestor de mods para la consola, porque trae archivos del juego: un jefe, un mapa o imágenes propias.",
   install_copy: "Listo. Basta con copiar su carpeta a la tarjeta SD.", warning_names: "Estos nombres pueden fallar en la consola; usa letras sin acentos, números, - y _: {files}", warning_twins: "Estos archivos solo se distinguen por las mayúsculas, y en la consola no se mezclan: {files}", theFile: "El archivo", theFileHelp: "Es el mismo para todas las plataformas: puedes publicarlo tal cual.",
   everybodyNeedsIt: "Los demás jugadores ven la sala aunque no lo tengan, pero para entrar lo necesitan instalado, y con Mirage Arena Reborn.",
   needsGame: "Para esto hacen falta los archivos del juego: di dónde están con el botón ⚙ de arriba.",

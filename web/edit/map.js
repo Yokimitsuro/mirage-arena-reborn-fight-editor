@@ -98,8 +98,7 @@ export function newMap() {
   const step = () => {
     if (!going) return;
     if (seen === "view" && stage && view.isConnected) {
-      const places = all(), cross = ([x, y, z, turn], color) => [[[x, y, z], [x, y + 1.7, z], color], [[x, y + 0.1, z], [x + Math.sin(turn) * 1.2, y + 0.1, z + Math.cos(turn) * 1.2], color]];
-      stage.setLines([...(places?.players ?? []).flatMap(place => cross(place, [0.35, 0.78, 1, 1])), ...(places?.enemies ?? []).flatMap(place => cross(place, [1, 0.42, 0.48, 1]))]);
+      stage.setPlaces(all() ?? { players: [], enemies: [] });
       stage.draw(orbit);
     }
     requestAnimationFrame(step);
@@ -127,10 +126,10 @@ export function ownMap(name) {
     places = await placesOf({ number: code });
     orbit.to = places.boss.slice(0, 3);
     info.textContent = t("mapHas", { players: places.players.length, enemies: places.enemies.length });
+    stage.setPlaces(places);
     const step = () => {
       if (!going) return;
-      const mark = ([x, y, z, turn], color) => [[[x, y, z], [x, y + 1.7, z], color], [[x, y + 0.1, z], [x + Math.sin(turn) * 1.2, y + 0.1, z + Math.cos(turn) * 1.2], color]];
-      if (view.isConnected) { stage.setLines([...places.players.flatMap(place => mark(place, [0.35, 0.78, 1, 1])), ...places.enemies.flatMap(place => mark(place, [1, 0.42, 0.48, 1]))]); stage.draw(orbit); }
+      if (view.isConnected) stage.draw(orbit);
       requestAnimationFrame(step);
     };
     step();

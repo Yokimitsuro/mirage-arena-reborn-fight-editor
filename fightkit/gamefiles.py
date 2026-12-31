@@ -116,7 +116,7 @@ def hd_list(textures):
 
 
 class Game:
-    """The game's files, extracted with OpenKH, and its packages, for their lists of HD
+    """The files extracted from the game, and its packages, for their lists of HD
     textures. With a mod's assets too, what the mod has goes first."""
     PACKAGES = ("bbs_first", "bbs_second", "bbs_third", "bbs_fourth")
     PACKAGE_FILE = struct.Struct("<16sqii")        # the path's MD5, where it starts...

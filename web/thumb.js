@@ -5,6 +5,7 @@ import { figureOf, missionPicture } from "./game/load.js";
 import { DRAWN, idleOf } from "./game/motion.js";
 import { facePicture, mapFile, placePicture } from "./names.js";
 import { placesOf } from "./places.js";
+import { add, axes, dot, times } from "./view/matrix.js";
 import { Orbit, Stage } from "./view/stage.js";
 
 const SIDE = 192, BURIED = 0.3;
@@ -29,12 +30,22 @@ function taken(canvas) {
   return copy.toDataURL();
 }
 
-function box(parts) {
-  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+// How far they go along each of three ways: [from, to].
+function reach(parts, ways) {
+  const found = ways.map(() => [Infinity, -Infinity]);
   for (const { corners } of parts)
     for (let i = 0; i < corners.length; i += DRAWN)
-      for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], corners[i + k]); high[k] = Math.max(high[k], corners[i + k]); }
-  return { middle: low.map((value, k) => (value + high[k]) / 2), size: Math.max(high[1] - low[1], high[0] - low[0]), high: high[1] };
+      ways.forEach((way, k) => { const at = dot(way, corners.subarray(i, i + 3)); found[k] = [Math.min(found[k][0], at), Math.max(found[k][1], at)]; });
+  return found;
+}
+
+// A camera that has all of them in its square.
+function framed(parts) {
+  const camera = new Orbit({ side: 0.45, high: 0.12, angle: 40 }), { right, up, ahead } = axes(camera), found = reach(parts, [right, up, ahead]);
+  const [wide, high, deep] = found.map(([from, to]) => to - from), middle = found.map(([from, to]) => (from + to) / 2);
+  camera.to = add(add(times(right, middle[0]), times(up, middle[1])), times(ahead, middle[2]));
+  camera.far = Math.max(wide, high) * 1.42 + deep * 0.3;
+  return camera;
 }
 
 function studio(wide, high) {              // The same one for all, as large as each needs.
@@ -52,9 +63,8 @@ function figureThumb(code) {
     await stage.setMap(null);
     const one = await stage.setFigure("one", code);
     stage.pose("one", idleOf(motions)?.name ?? null, 0);
-    if (box(one.parts).high < BURIED) stage.pose("one", null);     // Some wait inside the ground.
-    const { middle, size } = box(one.parts);
-    stage.draw(new Orbit({ to: middle, far: size * 1.62, side: 0.45, high: 0.12, angle: 40 }));
+    if (reach(one.parts, [[0, 1, 0]])[0][1] < BURIED) stage.pose("one", null);     // Some wait inside the ground.
+    stage.draw(framed(one.parts));
     return taken(stage.canvas);
   });
 }

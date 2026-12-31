@@ -102,7 +102,7 @@ def platforms(project):
     result, used = {}, in_use(project)
     for name in COMPUTERS:
         missing = sorted({*assets} ^ listed)
-        result[name] = {"missing": missing, "needs": "openkh"}
+        result[name] = {"missing": missing, "needs": "manager"}
     for name, folder in CONSOLES.items():
         there, missing = files_of(project.folder / folder / "romfs"), []
         for asset, path in assets.items():
@@ -113,7 +113,7 @@ def platforms(project):
                 if asset.startswith(start) and (not copy or copy.read_bytes() != path.read_bytes()):
                     missing.append(asset)
         # The game's own files get there through the mod manager.
-        result[name] = {"missing": missing, "needs": "openkh-nx" if game else "copy"}
+        result[name] = {"missing": missing, "needs": "console_manager" if game else "copy"}
     for one in result.values():
         one["ready"] = not one["missing"] and bool(assets)
         one["warnings"] = [{"kind": "names", "files": odd}] * bool(odd) + [{"kind": "twins", "files": twins}] * bool(twins)

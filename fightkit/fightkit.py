@@ -61,7 +61,7 @@ What goes along with it is then a text of yours, dark_eraqus.scene: when the mus
 sounds, the light. The lines it can have are in it.
 
 <mod>   the folder of your mod
-<bbs>   Birth by Sleep's files, extracted with OpenKH (the folder that has arc and lua)
+<bbs>   Birth by Sleep's files, extracted from the game (the folder that has arc and lua)
 <dt>    the game's Image/dt folder; only the list of HD textures is read from it
 
 Run finish after every change: it writes the number that tells whether two players have the
@@ -222,7 +222,7 @@ class Mod:
 
     def write_archive(self, path, data, textures, source, game):
         """A new archive and its HD textures, whose list goes at its end: the online mod reads it
-        from there, and OpenKH-NX on Switch."""
+        from there, and so does the mod manager of the console."""
         for old, new, _ in textures:
             need(len(new) < 32, f"{new}: the name is too long")
             picture = f"remastered/{source}/{old}"
@@ -897,7 +897,7 @@ def main(arguments=None):
         if mod:
             made.add_argument("mod", help="the folder of your mod")
         if game:
-            made.add_argument("--data", help="the game's files, extracted with OpenKH (bbs)")
+            made.add_argument("--data", help="the files extracted from the game (the folder that has arc and lua)")
             made.add_argument("--game", help="the game's Image/dt folder")
         return made
     command("list", "the names of the enemies, the bosses, their moves and the maps", mod=False)

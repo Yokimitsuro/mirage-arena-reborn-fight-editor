@@ -22,16 +22,16 @@ export function forgetFiles() {          // The mod's may have changed.
 
 const archive = async name => readArchive(await gameFile(name));
 
-// {places, pictures: Map(name → picture), floors, walls}
+// {places, pictures: Map(name → picture), slides: Map(name → how it moves), floors, walls}
 export function mapOf(name) {
   return once(`map ${name}`, async () => {
     const floors = [], walls = new Map();
-    let map = { places: [], textures: new Map() };
+    let map = { places: [], textures: new Map(), slides: new Map() };
     for (const { data } of await archive(`arc/map/${name}.arc`))
       if (isMap(data)) map = readMap(data);
       else if (isGround(data)) readGround(data, floors, walls);
     const pictures = new Map([...map.textures].filter(([, bytes]) => isPicture(bytes)).map(([own, bytes]) => [own, readPicture(bytes)]));
-    return { places: map.places, pictures, floors, walls: [...walls.values()] };
+    return { places: map.places, slides: map.slides, pictures, floors, walls: [...walls.values()] };
   });
 }
 
