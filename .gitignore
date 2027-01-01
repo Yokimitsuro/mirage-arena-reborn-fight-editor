@@ -3,3 +3,6 @@ settings.json
 fightkit/fightkit.json
 __pycache__/
 *.half
+# What tools/build_exe.py makes.
+dist/
+target/

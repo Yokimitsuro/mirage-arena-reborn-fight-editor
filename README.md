@@ -6,17 +6,16 @@ You make a fight once. The same mod works on **Steam**, **Epic Games**, **Ninten
 
 ## Opening it
 
-You need Windows, [Python 3.8 or later](https://www.python.org/downloads/) (tick *Add python.exe to PATH* when you install it) and a recent browser.
+It is one program for Windows 10 and 11, and there is nothing to install.
 
-1. Download this repository and unzip it anywhere.
-2. Open `Start.cmd`. The editor opens in your browser; close the black window when you have done.
-3. Press the button for the game's files and say where they are:
+1. Put `Mirage-Arena-Fight-Editor.exe` anywhere and open it. Windows may say that it does not know who made it: press *More info* and then *Run anyway*.
+2. Press the button for the game's files and say where they are:
    - the files extracted from Birth by Sleep (the folder that has `arc` and `lua`; many mod managers can extract them), and
    - the game's own `Image/dt` folder.
 
-The third step is what lets you see the maps and the characters, and make bosses and maps of your own. Without it you can still make fights with what the Arena already has. The editor only reads those two folders.
+The second step is what lets you see the maps and the characters, and make bosses and maps of your own. Without it you can still make fights with what the Arena already has. The editor only reads those two folders.
 
-It is in English and Spanish. Everything stays in your computer.
+It is in English and Spanish. Everything stays in your computer: what it remembers is in `%LOCALAPPDATA%\Mirage Arena Fight Editor`, or in a `settings.json` beside the program if you put one there.
 
 ## Your first fight
 
@@ -53,13 +52,20 @@ Everybody in the room needs Mirage Arena Reborn and the same version of the figh
 
 ## For developers
 
-- `editor.py` and `desk/`: a small local server, only Python's standard library. It answers only to this computer and only to the page that it opened.
-- `web/`: the page, without dependencies nor a build step.
+With Python 3.8 or later, `python editor.py` opens the editor in your browser, on any system.
+
+- `editor.py` and `desk/`: a small local server, only Python's standard library. It answers only to this computer and only to the page that it opened. `desk/desk.py` has all that the page can ask for.
+- `web/`: the page, without dependencies nor a build step. `core/` has what is open and its changes, `formats/` the texts of a fight, `game/` the game's own files, `view/` the drawing in 3D, `pages/` a page for each kind of text, `shell/` and `ui/` what is around them, and `words/` the languages.
+- `windows/`: the program. It shows the page in a window of its own, and has Python and the editor inside.
 - `fightkit/`: a copy of FightKit, which decides what a fight can have and writes the mod. It is kept in the mod's source; `python tools/update_fightkit.py <its folder>` brings the latest one. It works from the command line too.
 - Tests: `python -m unittest discover tests` and `node --test`.
+
+`python tools/build_exe.py` makes `dist/Mirage-Arena-Fight-Editor.exe`. It needs Windows, Python from [python.org](https://www.python.org/downloads/windows/) and [Rust](https://rustup.rs).
 
 No files of the game are in this repository.
 
 ## License
 
 See [LICENSE](LICENSE). The fights that you make with the editor are yours.
+
+The program has Python and some libraries inside. Their licenses go with it, in the folder that it unpacks: `licenses.txt` and `python/LICENSE.txt`.
