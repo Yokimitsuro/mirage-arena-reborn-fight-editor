@@ -1,6 +1,8 @@
 // The game's files that the page shows, each read once.
 import { gameFile } from "../store.js";
+import { isAir, readAir } from "./air.js";
 import { readArchive } from "./archive.js";
+import { isChanges, readChanges } from "./change.js";
 import { isGround, readGround } from "./ground.js";
 import { isMap, readMap } from "./map.js";
 import { isModel, readModel } from "./model.js";
@@ -22,16 +24,20 @@ export function forgetFiles() {          // The mod's may have changed.
 
 const archive = async name => readArchive(await gameFile(name));
 
-// {places, pictures: Map(name → picture), slides: Map(name → how it moves), floors, walls}
+// {places, pictures: Map(name → picture), slides: Map(name → how it moves), changes: Map(name → how
+// it changes), air, floors, walls}
 export function mapOf(name) {
   return once(`map ${name}`, async () => {
     const floors = [], walls = new Map();
-    let map = { places: [], textures: new Map(), slides: new Map() };
+    let map = { places: [], textures: new Map(), slides: new Map() }, air = null, changing = null;
     for (const { data } of await archive(`arc/map/${name}.arc`))
       if (isMap(data)) map = readMap(data);
       else if (isGround(data)) readGround(data, floors, walls);
-    const pictures = new Map([...map.textures].filter(([, bytes]) => isPicture(bytes)).map(([own, bytes]) => [own, readPicture(bytes)]));
-    return { places: map.places, slides: map.slides, pictures, floors, walls: [...walls.values()] };
+      else if (isAir(data)) air ??= readAir(data);
+      else if (isChanges(data)) changing ??= data;
+    const textures = new Map([...map.textures].filter(([, bytes]) => isPicture(bytes)));
+    const pictures = new Map([...textures].map(([own, bytes]) => [own, readPicture(bytes)])), changes = changing ? readChanges(changing, textures) : new Map();
+    return { places: map.places, slides: map.slides, pictures, changes, air, floors, walls: [...walls.values()] };
   });
 }
 

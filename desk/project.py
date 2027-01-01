@@ -68,9 +68,8 @@ class Project:
         """What a script can ask of a boss of the mod's: the same as of whom he was copied from."""
         script = self.folder / f"assets/lua/{code}.lub"
         data = script.read_bytes() if script.is_file() else b""
-        library = (kit.HERE / "Library.lua").read_text("utf-8")
         for known in kit.STORY_BOSSES.values():
-            attacks = re.search(rf"(?ms)^Fight\.bosses\.{known} = .*?^    attacks = \{{(.*?)^    \}}", library)
+            attacks = re.search(r"(?ms)^    attacks = \{(.*?)\}", kit.profile_of(known))
             if attacks and all(state.encode() in data for state in re.findall(r'"(\w+)"', attacks[1])):
                 return moves_of(known)
         return {"attacks": [], "answers": [], "shots": [], "motions": [], "numbers": {}}

@@ -1,9 +1,9 @@
 // A fight: what the list shows of it, where it is, its rounds and what goes with them.
 import { t } from "../words/words.js";
-import { ask, button, check, field, fill, h, input, numeric, section, select, tell, tip } from "../ui.js";
+import { ask, button, check, confirmed, field, fill, h, input, numeric, section, select, tell, tip } from "../ui.js";
 import { pictureAddress, server, store } from "../store.js";
 import { Text, plain, readRound, writeRound } from "../text.js";
-import { bossesOwn, fighter, filesOf, isBoss, mapNamed, mapsOwn, takesScript } from "../names.js";
+import { bossesOwn, fighter, filesOf, fillsRound, isBoss, mapNamed, mapPictured, mapsOwn, roomOf, takesScript } from "../names.js";
 import { face, figure, place } from "../thumb.js";
 import { choosePicture } from "../picture.js";
 import { go } from "../app.js";
@@ -59,7 +59,7 @@ export function fightEditor(name) {
     // By itself: who comes in with a scene or, else, the last boss, or the last enemy. The game has no picture of the author's own.
     const there = rounds(text).reverse().flatMap(round => round.groups.flat()).map(one => fighter(one.name)).filter(who => who && who.kind !== "own");
     const comes = there.find(who => lineOf(text, "scene", who)), who = fighter(text.get("boss picture")) ?? (comes && isBoss(comes) ? comes : there.find(isBoss)) ?? there[0] ?? FIRST.who;
-    const said = mapNamed(text.get("map picture")) ?? mapNamed(text.get("map")), map = said?.own ? FIRST.map : said;
+    const said = mapPictured(text.get("map picture")) ?? mapNamed(text.get("map")), map = said?.own ? FIRST.map : said;
     const card = h("div.mission"), back = h("div.back"), front = h("div.front");
     const own = key => text.get(key).toLowerCase().endsWith(".png") ? pictureAddress(text.get(key)).catch(() => null) : null;
     const put = (element, address) => { if (address) element.style.backgroundImage = `url("${address}")`; };
@@ -93,16 +93,36 @@ export function fightEditor(name) {
 
   // ---- rounds
 
-  // room: {kinds: whether there is none for another kind, has: whether that one is there}
+  // A boss who only fights in his room: the fight is that, with nothing else. Whether it was done.
+  async function toRoom(boss) {
+    const who = fighter(boss), map = roomOf(who), text = read(), said = mapNamed(text.get("map"));
+    const others = rounds(text).some(round => round.groups.flat().some(one => fighter(one.name)?.code !== who.code));
+    if ((others || said && said.number !== mapNamed(map).number) && !await confirmed(boss, t("toRoom", { boss, map }), t("goAhead"))) return false;
+    change(text => {
+      for (const line of text.all().filter(line => line.key === "round" || line.key === "scene" || line.key.startsWith("scene ")).reverse()) text.remove(line.at);
+      text.set("map", map, ORDER.slice(0, ORDER.indexOf("map") + 1));
+      text.insert(text.last(), `round: ${boss}`);
+    });
+    render();
+    return true;
+  }
+  // Another map, and the boss of the room where it was stays there.
+  const toMap = again(one => change(text => {
+    for (const line of text.all().filter(line => line.key === "round" && readRound(line.value).flat().some(one => roomOf(fighter(one.name)))).reverse()) text.remove(line.at);
+    text.set("map", one, ORDER.slice(0, ORDER.indexOf("map") + 1));
+  }));
+
+  // room: {kinds: whether there is none for another kind, has: whether that one is there, alone: whether nobody else is}
   function pickFighter(room) {
     const { enemies, arenaBosses, storyBosses } = store.tables;
     const list = (close, label, rows, note) => rows.length ? [h("h3", label), note ? h("p.quiet", note) : null, h("div.cards", rows.map(([one]) => {
       const who = fighter(one);
-      return h("button.card", { type: "button", onclick: () => close(one), disabled: room.kinds && !room.has(one) }, figure(who), h("span", one));
+      return h("button.card", { type: "button", onclick: () => close(one), disabled: room.kinds && !room.has(one) || !room.alone && fillsRound(who) && !roomOf(who) }, figure(who), h("span", one));
     }))] : null;
     return ask(t("whoComes"), close => h("div.scroll", room.kinds ? h("p.quiet", t("kindsFull", { most: store.tables.limits.kinds })) : null,
       list(close, t("ownBosses"), bossesOwn()), list(close, t("enemies"), Object.entries(enemies)),
-      list(close, t("arenaBosses"), Object.entries(arenaBosses), t("arenaBossesHelp")),
+      list(close, t("arenaBosses"), Object.entries(arenaBosses).filter(([one]) => !roomOf(fighter(one))), t("arenaBossesHelp")),
+      list(close, t("roomBosses"), Object.entries(arenaBosses).filter(([one]) => roomOf(fighter(one))), t("roomBossesHelp")),
       list(close, t("storyBosses"), Object.entries(storyBosses), t("storyBossesHelp"))), { wide: true });
   }
 
@@ -111,34 +131,36 @@ export function fightEditor(name) {
     const kinds = new Set(groups.flat().map(one => plain(one.name)));
     const changed = action => again(() => { const now = copy(); action(now); setRound(index, now); });
     const add = async at => {
-      const chosen = await pickFighter({ kinds: kinds.size >= limits.kinds, has: one => kinds.has(plain(one)) });
-      if (!chosen) return;
+      const chosen = await pickFighter({ kinds: kinds.size >= limits.kinds, has: one => kinds.has(plain(one)), alone: !kinds.size });
+      if (!chosen || roomOf(fighter(chosen)) && (await toRoom(chosen), true)) return;
       const now = copy(), group = now[at] ?? (now[at] = []), same = group.find(one => plain(one.name) === plain(chosen));
       if (same) same.count++; else group.push({ name: chosen, count: 1 });
       setRound(index, now);
       render();
     };
-    const total = group => group.reduce((sum, one) => sum + one.count, 0);
+    const total = group => group.reduce((sum, one) => sum + one.count, 0), filled = groups.flat().some(one => fillsRound(fighter(one.name)));
     const enemy = (one, g, i) => {
-      const who = fighter(one.name), full = total(groups[g]) >= limits.together;
+      const who = fighter(one.name), full = filled || total(groups[g]) >= limits.together;
       return h(`div.enemy${who ? "" : ".bad"}${isBoss(who) ? ".boss" : ""}`, figure(who), h("span.who", one.name),
         h("span.steps", button("−", changed(now => { if (--now[g][i].count < 1) now[g].splice(i, 1); }), { title: t("fewer") }), h("b", `×${one.count}`),
-          button("+", changed(now => { now[g][i].count++; }), { disabled: full, title: full ? t("groupFull", { most: limits.together }) : t("more") })),
+          button("+", changed(now => { now[g][i].count++; }), { disabled: full, title: filled ? t("fillsRound") : full ? t("groupFull", { most: limits.together }) : t("more") })),
         button("×", changed(now => now[g].splice(i, 1)), { kind: "close", title: t("takeAway") }));
     };
     const group = (list, g) => h("div.group", h("div.grouphead", g ? t("thenComes") : t("comesFirst"), h("span.count", `${total(list)}/${limits.together}`)),
-      list.map((one, i) => enemy(one, g, i)), button(`+ ${t("enemy")}`, () => add(g), { disabled: total(list) >= limits.together, kind: "soft" }));
+      list.map((one, i) => enemy(one, g, i)), filled ? h("p.quiet", t("fillsRound")) : button(`+ ${t("enemy")}`, () => add(g), { disabled: total(list) >= limits.together, kind: "soft" }));
     return h("div.round", h("div.roundhead", h("h3", t("roundNumber", { number: index + 1 })), index === all - 1 ? h("span.badge", t("lastRound")) : null, h("span.space"),
       button("↑", again(() => moveRound(index, -1)), { disabled: !index, title: t("up") }), button("↓", again(() => moveRound(index, 1)), { disabled: index === all - 1, title: t("down") }),
-      button(t("copy"), again(() => addRound(writeRound(groups), index)), { disabled: all >= limits.rounds }),
+      button(t("copy"), again(() => addRound(writeRound(groups), index)), { disabled: all >= limits.rounds || inRoom(read()) }),
       button(t("takeAway"), again(() => setRound(index, [])), { kind: "soft" })),
-      h("div.groups", groups.map(group), groups.length < limits.groups ? button(`+ ${t("group")}`, () => add(groups.length), { kind: "soft", title: t("groupHelp") }) : null));
+      h("div.groups", groups.map(group), groups.length < limits.groups && !filled ? button(`+ ${t("group")}`, () => add(groups.length), { kind: "soft", title: t("groupHelp") }) : null));
   }
 
   async function newRound() {
-    const chosen = await pickFighter({ kinds: false });
-    if (chosen) { addRound(chosen); render(); }
+    const chosen = await pickFighter({ kinds: false, alone: true });
+    if (chosen && roomOf(fighter(chosen))) await toRoom(chosen);
+    else if (chosen) { addRound(chosen); render(); }
   }
+  const inRoom = text => Object.values(store.tables.rooms).includes(mapNamed(text.get("map"))?.number);
 
   // ---- how they fight, how they come in, and what is seen
 
@@ -178,7 +200,7 @@ export function fightEditor(name) {
     const sceneOf = staged.find(who => lineOf(text, "scene", who));
     return [
       scripted.length ? section(t("howTheyFight"), h("p.quiet", t("howTheyFightHelp")), scripted.map(who => fileRow(text, "script", who, ".lua", t("hisOwnWay")))) : null,
-      staged.length ? section(t("howTheyComeIn"), h("p.quiet", t("howTheyComeInHelp")),
+      inRoom(text) ? section(t("howTheyComeIn"), h("p.quiet", t("roomScene"))) : staged.length ? section(t("howTheyComeIn"), h("p.quiet", t("howTheyComeInHelp")),
         staged.filter(who => !sceneOf || sceneOf === who).map(who => fileRow(text, "scene", who, ".scene", isBoss(who) ? t("hisScene") : t("noScene"))),
         !sceneOf && staged.some(isBoss) ? check(t("withoutScene"), scene === "no", again(yes => set("scene", yes ? "no" : ""))) : null) : null,
       section(t("whatIsSeen"), h("p.quiet", t("whatIsSeenHelp")), effectsOf(text), wallsOf(text)),
@@ -199,8 +221,8 @@ export function fightEditor(name) {
   // ---- all of it
 
   function render() {
-    const text = read(), map = mapNamed(text.get("map")), { maps, limits, enemies, arenaBosses, storyBosses, otherFaces } = store.tables;
-    const mapCard = ([one, code], own) => h(`button.card.map${map?.number === Number(code) ? ".chosen" : ""}`, { type: "button", onclick: again(() => set("map", one)), "aria-pressed": map?.number === Number(code) }, place({ name: one, number: Number(code), own }), h("span", one));
+    const text = read(), map = mapNamed(text.get("map")), { maps, rooms, limits, enemies, arenaBosses, storyBosses, otherFaces } = store.tables;
+    const mapCard = ([one, code], own) => h(`button.card.map${map?.number === Number(code) ? ".chosen" : ""}`, { type: "button", onclick: () => toMap(one), "aria-pressed": map?.number === Number(code) }, place({ name: one, number: Number(code), own }), h("span", one));
     const stars = Number(text.get("stars", 0)) || 0, level = text.get("level"), list = rounds(text), top = root.scrollTop;
     const slide = (key, low, high, help) => {
       const value = text.get(key, low === 0 ? "0" : ""), said = h("b", value || "—");
@@ -212,11 +234,11 @@ export function fightEditor(name) {
         slide("level", ...limits.level, t("levelHelp")), Number(level) > 19 ? h("p.quiet", t("levelHigh")) : null, slide("arena level", ...limits["arena level"], t("arenaLevelHelp")))),
       h("div.column", section(t("inTheList"), mission(text),
         pictureChoice(text, "boss picture", t("bossPicture"), [...Object.keys(enemies), ...Object.keys(arenaBosses), ...Object.keys(storyBosses), ...Object.keys(otherFaces)].map(one => [one, one])),
-        pictureChoice(text, "map picture", t("mapPicture"), Object.keys(maps).map(one => [one, one])),
+        pictureChoice(text, "map picture", t("mapPicture"), Object.keys({ ...maps, ...rooms }).map(one => [one, one])),
         !text.get("map picture") && map?.own || !text.get("boss picture") && rounds(text).some(round => round.groups.flat().some(one => fighter(one.name)?.kind === "own")) ? h("p.quiet", t("ownWithoutPicture")) : null))),
-      section(t("map"), h("div.cards.maps", Object.entries(maps).map(one => mapCard(one, false)), mapsOwn().map(one => mapCard(one, true)), h("button.card.map.new", { type: "button", onclick: () => go("new map") }, h("span.plus", "+"), h("span", t("ownMap"))))),
+      section(t("map"), inRoom(text) ? h("p.quiet", t("isRoom")) : null, h("div.cards.maps", Object.entries({ ...maps, ...(inRoom(text) ? { [map.name]: map.number } : {}) }).map(one => mapCard(one, false)), mapsOwn().map(one => mapCard(one, true)), h("button.card.map.new", { type: "button", onclick: () => go("new map") }, h("span.plus", "+"), h("span", t("ownMap"))))),
       section(t("rounds"), h("p.quiet", t("roundsHelp", { rounds: limits.rounds, groups: limits.groups, together: limits.together })), list.map((one, i) => roundCard(one, i, list.length)),
-        list.length < limits.rounds ? button(`+ ${t("round")}`, newRound, { kind: "main" }) : null),
+        list.length < limits.rounds && !(inRoom(text) && list.length) ? button(`+ ${t("round")}`, newRound, { kind: "main" }) : null),
       section(t("songs"), h("div.columns", song(text, "music"), song(text, "boss music"))),
       goesWith(text));
     root.scrollTop = top;

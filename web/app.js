@@ -4,7 +4,7 @@ import { server, store, takeKey } from "./store.js";
 import { forgetFiles } from "./game/load.js";
 import { forgetThumbs } from "./thumb.js";
 import { language, setLanguage, t, wrongIn } from "./words/words.js";
-import { filesOf, usersOf } from "./names.js";
+import { fighter, filesOf, roomOf, usersOf } from "./names.js";
 import { choosePicture } from "./picture.js";
 import { fightEditor } from "./edit/fight.js";
 import { textEditor } from "./edit/plain.js";
@@ -105,11 +105,11 @@ async function makeEffect() {
 }
 async function newScript() {
   const all = [...Object.keys(store.tables.storyBosses), ...Object.keys(store.mod.bosses)];
-  const who = await ask(t("newScript"), close => h("div.column", h("p", t("newScriptHelp")), all.map(one => button(one, () => close(one)))));
+  const who = await ask(t("newScript"), close => h("div.column", h("p", t("newScriptHelp")), h("div.row.wrap", all.map(one => button(one, () => close(one))))));
   if (who) await doing(async () => { const { file, contents } = await server("new", { kind: "script", name: who }); store.take(contents); go(file); });
 }
 async function newScene() {
-  const { enemies, arenaBosses, storyBosses } = store.tables, all = [...Object.keys(store.mod.bosses), ...Object.keys(storyBosses), ...Object.keys(arenaBosses), ...Object.keys(enemies)];
+  const { enemies, arenaBosses, storyBosses } = store.tables, all = [...Object.keys(store.mod.bosses), ...Object.keys(storyBosses), ...Object.keys(arenaBosses), ...Object.keys(enemies)].filter(one => !roomOf(fighter(one)));
   const who = await ask(t("newScene"), close => h("div.column", h("p", t("newSceneHelp")), h("div.row.wrap", all.map(one => button(one, () => close(one))))));
   if (who) await doing(async () => { const { file, contents } = await server("new", { kind: "scene", name: who }); store.take(contents); go(file); });
 }

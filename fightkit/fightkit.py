@@ -92,28 +92,39 @@ ENEMIES = {
     "Thornbite": "m06", "Shoegazer": "m07", "Spiderchest": "m08", "Archraven": "m09", "Hareraiser": "m10",
     "Tank Toppler": "m12", "Vile Phial": "m13", "Sonic Blaster": "m14", "Triple Wrecker": "m15",
     "Wild Bruiser": "m16", "Blue Sea Salt": "m17", "Yellow Mustard": "m18", "Mandrake": "m19",
-    "Buckle Bruiser": "m20", "Chrono Twister": "m21", "Axe Flapper": "m22",
+    "Buckle Bruiser": "m20", "Chrono Twister": "m21", "Axe Flapper": "m22", "Jellyshade": "m11ex00",
+    "Prize Pod": "m23", "Blobmob": "m25", "Shadow": "m40ex00", "Neoshadow": "m41ex00", "Darkball": "m42ex00",
 }
 ARENA_BOSSES = {
     "Mimic Master": "b01", "Iron Imprisoner I": "b10", "Iron Imprisoner II": "b11",
     "Iron Imprisoner III": "b12", "Iron Imprisoner IV": "b13", "Cursed Coach": "b40", "Wheel Master": "b50",
+    "Trinity Armor": "b71", "Hades and Zack": "b80", "Armor of Eraqus": "b81", "No Heart": "b82", "Monstro": "b83",
     "Ice Colossus": "b90",
 }
+GROUPS = {"b71", "b80"}   # They are more than one, and fill their round.
 STORY_BOSSES = {   # They take a script.
     "Master Eraqus": "b20ex00", "Master Xehanort": "b40ex00", "Vanitas Remnant": "b12ex00",
-    "The Unknown": "b01ex00",
+    "The Unknown": "b01ex00", "Vanitas": "b10ex00", "Vanitas-Ventus": "b63ex00", "Terra-Xehanort": "b50ex00",
+    "Braig": "b30ex00", "Dark Hide": "b02ex00", "Hades": "b01he00", "Dark Zack": "b30he00", "Zack": "b40he00",
+    "Maleficent": "b01sb00", "Captain Hook": "b01pp00", "Peter Pan": "b20pp00", "Captain Gantu": "b10ls00",
+    "Metamorphosis": "b01ls00", "Mad Treant": "b01sw00", "Symphony Master": "b01cd00",
 }
+SAME_SCRIPT = {"b30he00": "b40he00"}   # It is in the file of the other one.
 SONGS_OF = ("Mimic Master", "Iron Imprisoner I", "Iron Imprisoner II", "Iron Imprisoner III", "Iron Imprisoner IV",
-            "Cursed Coach", "Wheel Master", "Ice Colossus", "Master Eraqus", "Vanitas Remnant", "The Unknown")
+            "Cursed Coach", "Wheel Master", "Trinity Armor", "Hades and Zack", "Armor of Eraqus", "No Heart", "Monstro",
+            "Ice Colossus", "Master Eraqus", "Vanitas Remnant", "The Unknown", "Vanitas", "Braig", "Hades", "Dark Zack")
 MAPS = {
     "Coliseum": 2, "Arena": 3, "Pinball": 5, "Forest": 8, "Skull Rock": 9, "Audience Chamber": 10,
     "Summit": 12, "Launch Deck": 13, "Ship Exterior": 14,
 }
+# Those that only have the fight of their boss, who has no other: played as the game has it.
+ROOMS = {"Throne Room": 16, "Open Sea": 18, "Stormy Summit": 20}
+ROOM_OF = {"b82": 16, "b83": 18, "b81": 20}
 # Whose pictures the list of missions has, besides those above: the ones of the online mod's
 # fights, and those of the game's missions by their numbers. FightPack.h has the same.
 OTHER_FACES = {"Mirror Aqua": "b80ex01", "Sephiroth": "b80ex02"}
 FACE_NUMBERS = range(1, 22)
-MAP_PICTURES = {2, 3, 5, 8, 9, 10, 12, 13, 14, 16, 17, *range(20, 26)}
+MAP_PICTURES = {2, 3, 5, 8, 9, 10, 12, 13, 14, 16, 17, 18, *range(20, 26)}
 # The effects that the online mod brings, KH1's, with many each.
 MOD_EFFECTS = {"he00_05", "he00_05b", "he_007", "xa_ex_3000"}
 MOST_EFFECTS = 8
@@ -378,6 +389,7 @@ def new_scene(mod, name):
     """A scene to start from, for an enemy of the game's or a boss of the mod's."""
     code = {**lookup({**ENEMIES, **ARENA_BOSSES, **STORY_BOSSES}), **mod.bosses}.get(plain(name))
     need(code, f'there is no enemy "{name}"')
+    need(code not in ROOM_OF, f"{name} has a scene of his own in his room")
     path = mod.fights / file_name(name, ".scene")
     need(not path.exists(), f"{path} is there already")
     acts = own_boss(code) or code in STORY_BOSSES.values()
@@ -400,7 +412,7 @@ def new_effect(mod, name):
 
 def new_walls(mod, name, effect, find):
     """The walls of a map, for the ones that somebody runs into to show an effect."""
-    number = {**lookup(MAPS), **mod.maps}.get(plain(name))
+    number = {**lookup({**MAPS, **ROOMS}), **mod.maps}.get(plain(name))
     need(number, f'there is no map "{name}"')
     path, own = f"arc/map/vs{number:02d}.arc", mod.fights / file_name(name, ".walls")
     need(not own.exists(), f"{own} is there already")
@@ -414,20 +426,28 @@ def new_walls(mod, name, effect, find):
 
 # ---- what the scripts can say of each boss: Library.lua tells it
 
+def profile_of(code):
+    """What Library.lua says of him. Nothing, if it does not know him."""
+    text, code = (HERE / "Library.lua").read_text(encoding="utf-8"), SAME_SCRIPT.get(code, code)
+    found = re.search(rf"(?ms)^Fight\.bosses\.{code} = \{{(.*?)^\}}", text)
+    return found[1] if found else ""
+
+
 def moves_of(code):
     """{"attacks": [...], "answers": [...], "shots": [...], "motions": [...]}, by the names of Library.lua."""
-    text = (HERE / "Library.lua").read_text(encoding="utf-8")
-    profile = re.search(rf"(?ms)^Fight\.bosses\.{code} = \{{(.*?)^\}}", text)
-    found = {}
+    profile, found = profile_of(code), {}
     for kind in ("attacks", "answers", "shots", "motions"):
-        block = re.search(rf"(?ms)^    {kind} = \{{(.*?)\}},?$(?=\n    \w+ = |\n?\Z)", profile[1]) if profile else None
+        block = re.search(rf"(?ms)^    {kind} = \{{(.*?)\}},?$(?=\n    \w+ = |\n?\Z)", profile)
         pattern = r"(?m)^        (\w+) = \{" if kind == "shots" else r"(\w+) = \""
         found[kind] = re.findall(pattern, block[1]) if block else []
     return found
 
 
 def first_script(name, code):
-    attacks = moves_of(code)["attacks"]
+    moves = moves_of(code)
+    attacks = moves["attacks"]
+    strike = ('    me:play_and_wait("combo")\n' if "combo" in moves["motions"] else
+              f'    me:then_do("{attacks[0]}")\n' if attacks else "")     # (Of one it does not know, neither.)
     return (f"-- How {name} fights. Library.lua, in FightKit, tells all that can be said here.\n\n"
             "boss.health = 2000\n"
             "boss.rest = 2          -- seconds between his moves\n\n"
@@ -439,8 +459,7 @@ def first_script(name, code):
             "    me:vanish()\n"
             "    me:wait(1)\n"
             "    me:appear_behind_player()\n"
-            '    me:play_and_wait("combo")\n'
-            "end)\n")
+            + strike + "end)\n")
 
 
 # ---- a map
@@ -452,7 +471,7 @@ def new_map(mod, name, like, game, center, radius, height, number=None):
     source = f"vs{arena:02d}" if arena else like.lower()
     need(re.fullmatch(r"[a-z]{2}\d\d", source),
          f'"{like}": a map is one of the Arena\'s ({", ".join(MAPS)}) or like dp16')
-    need(plain(name) not in lookup(MAPS), f'the Arena has "{name}" already: it needs another name')
+    need(plain(name) not in lookup({**MAPS, **ROOMS}), f'the Arena has "{name}" already: it needs another name')
     number = number or mod.maps.get(plain(name)) or free_number(name, OWN_MAPS, mod.maps.values())
     need(number in OWN_MAPS, f"{number}: a map of a mod's goes from 27 to 99")
     target, path = f"vs{number}", f"arc/map/{source}.arc"
@@ -514,6 +533,7 @@ class Fight:
         self.map, self.bosses, self.scripts, self.scenes, self.used, self.first = 0, [], [], [], {}, []
         self.rounds, self.fighters, self.said, self.whose = 0, set(), {}, {}   # Where each line is.
         self.effects, self.walls = [], None
+        self.played, self.presents = [], True   # The groups of each round, with its line.
         self.shown, self.drawn = set(), {}   # Which pictures it says, and those of its own: {which: file}.
         for number, line in enumerate(self.lines, 1):
             self.at(number, lambda: self.names.learn(*key_and_value(line)))
@@ -534,6 +554,7 @@ class Fight:
                 f"{name}.effect is not beside the text; the online mod has {', '.join(sorted(MOD_EFFECTS))}"))
         if self.walls:
             self.at(self.said["walls"], lambda: self.check_walls(mod))
+        self.check_company()
         for key, what in (("name", "the name is missing"), ("map", "the map is missing"),
                           ("level", "the enemies' level is missing"), ("round", "there are no rounds")):
             self.at(0, lambda: need({key, "name ja", "name en"} & set(self.said) if key == "name" else key in self.said, what))
@@ -551,6 +572,27 @@ class Fight:
             need(key == "round" or key not in self.said, f'"{key}" is there twice')
             self.said[key] = number
             self.line = number
+
+    def check_company(self):
+        """Who fills his round, or has a room of his own; and the two that have one script between them."""
+        names = {code: name for name, code in {**ENEMIES, **ARENA_BOSSES, **STORY_BOSSES}.items()}
+        room = next((name for name, number in ROOMS.items() if number == self.map), None)
+        for line, waves in self.played:
+            for kind, count in (one for wave in waves for one in wave):
+                own, name = ROOM_OF.get(kind), names.get(kind, kind)
+                self.at(line, lambda: need(not (own or kind in GROUPS) or (count, len(waves), len(waves[0])) == (1, 1, 1),
+                                           f'"{name}" needs a round for himself, and goes once'))
+                self.at(line, lambda: need(
+                    not own or (own == self.map and len(self.played) == 1), f'"{name}" fights only on the map '
+                    f'"{next((place for place, number in ROOMS.items() if number == own), None)}", and in the only round'))
+                self.at(line, lambda: need(own or not room, f'on the map "{room}" there is only room for its own boss'))
+        for one, other in SAME_SCRIPT.items():
+            self.at(0, lambda: need(not {one, other} <= self.fighters, f'"{names[one]}" and "{names[other]}" have the same '
+                                                                      "script in the game: one in each fight"))
+        if room:
+            self.at(0, lambda: need(self.presents, "the boss of that map always comes in with his scene"))
+            for boss, _ in self.scenes:
+                self.at(self.whose["scene", boss], lambda: need(False, "the boss of that map has a scene of his own there"))
 
     def check_script(self, boss, file):
         need(boss in self.bosses or boss in STORY_BOSSES.values(),
@@ -602,7 +644,7 @@ class Fight:
             script = "".join((self.path.parent / name).read_text("utf-8-sig") for who, name in self.scripts if who == boss)
             for frame, name in scene.plays:
                 need(name in known or name.isdigit() or name in script,
-                     f'{file}: frame {frame}: there is no animation "{name}"; there are {", ".join(known)}, and numbers')
+                     f'{file}: frame {frame}: there is no animation "{name}"; there are {", ".join([*known, "numbers"])}')
 
     def at(self, number, action):
         try:
@@ -617,7 +659,7 @@ class Fight:
             return
         word, _, rest = key.partition(" ")
         if key == "map":
-            self.map = self.find(value, MAPS, self.names.maps, "map", OWN_MAPS)
+            self.map = self.find(value, {**MAPS, **ROOMS}, self.names.maps, "map", OWN_MAPS)
         elif key == "round":
             waves = [[self.enemies(group) for group in wave.split(",")]
                      for wave in re.split(r"\s+then\s+|/", value, flags=re.I)]
@@ -629,6 +671,7 @@ class Fight:
             kinds = {kind for wave in waves for kind, _ in wave}
             need(len(kinds) <= MOST_KINDS, f"at most {MOST_KINDS} different enemies in a round")
             self.fighters |= kinds
+            self.played.append((self.line, waves))
             self.first = [kind for kind, _ in waves[0]]   # In the end, who the last round starts with.
         elif key in NUMBERS:
             low, high = NUMBERS[key]
@@ -640,6 +683,7 @@ class Fight:
                  + ('; or "map", for the map\'s own' if word == "boss" else ""))
         elif key == "scene":
             need(value in ("yes", "no"), '"scene" is yes or no; one of yours is "scene Name: file.scene"')
+            self.presents = value == "yes"
         elif word == "name":
             need(not rest or rest in NAME_LANGUAGES, f"the languages are {', '.join(NAME_LANGUAGES)}")
             need(len(value.encode()) <= MOST_NAME, "the name is too long")
@@ -685,7 +729,7 @@ class Fight:
             return
         name = plain(value)
         if key == pictures.PLACE:
-            code = lookup(MAPS).get(name, int(name) if name.isdigit() else 0)
+            code = lookup({**MAPS, **ROOMS}).get(name, int(name) if name.isdigit() else 0)
             need(code in MAP_PICTURES, f'there is no picture of "{value}": it is a map of the Arena or a PNG of yours')
         elif not (name.isdigit() and int(name) in FACE_NUMBERS):
             self.find(value, {**ENEMIES, **ARENA_BOSSES, **STORY_BOSSES, **OTHER_FACES}, {}, "picture of")
@@ -870,12 +914,15 @@ def show_names():
     print("Bosses of the story, and what a script can ask of each")
     for name, code in STORY_BOSSES.items():
         moves = moves_of(code)
-        print(f"   {name}\n      moves:   {', '.join(moves['attacks'])}\n      answers: {', '.join(moves['answers'])}")
-        if moves["shots"]:
-            print(f"      shots:   {', '.join(moves['shots'])}")
-        print(f"      motions: {', '.join(moves['motions'])}")
+        print(f"   {name}")
+        for title, kind in (("moves", "attacks"), ("answers", "answers"), ("shots", "shots"), ("motions", "motions")):
+            if moves[kind]:
+                print(f"      {title + ':':<8} {', '.join(moves[kind])}")
     print()
     row("Maps", MAPS)
+    bosses = {code: name for name, code in ARENA_BOSSES.items()}
+    row("Maps with the fight of their boss only",
+        [f"{name} ({bosses[code]})" for name, number in ROOMS.items() for code in ROOM_OF if ROOM_OF[code] == number])
 
 
 # ---- the command line

@@ -1,10 +1,12 @@
 // A map with who is in it, drawn from the game's own files, and a camera to look at it.
 import { DRAWN, idleOf, pose, posed, readMotion } from "../game/motion.js";
+import { CHANGE_STEPS, changeAt } from "../game/change.js";
 import { mapOf, figureOf } from "../game/load.js";
 import { Painter, linesOf } from "./painter.js";
 import { add, apply, axes, less, long, moved, onGround, placed, seen, times } from "./matrix.js";
 
-const BACK = [0.15, 0.18, 0.26, 1], GRID = [0.5, 0.6, 0.8, 0.5], STEPS = 30;       // Of the game, in a second.
+const BACK = [0.15, 0.18, 0.26, 1], GRID = [0.5, 0.6, 0.8, 0.5];
+const NEAR = 8;                            // So far is the game's camera, more or less, from who plays.
 const ARROW = [[0, 0.9], [-0.5, -0.5], [0, -0.2], [0, 0.9], [0, -0.2], [0.5, -0.5]], ARROW_HIGH = 0.05;
 const PLAYER = [0.35, 0.78, 1, 0.9], ENEMY = [1, 0.42, 0.48, 0.9];
 const MAP_LEAST = 31 / 255;                // The game lets more of a map be seen than of who is in it.
@@ -75,10 +77,10 @@ export class Stage {
     for (const piece of this.pieces) this.painter.forget(piece.mesh);
     this.map = map;
     this.pieces = (map?.places ?? []).flatMap(({ model, at, turn, size, sky, first, last }) => {
-      const place = placed(at, turn, size), middle = apply(place, model.middle), mirrored = size[0] * size[1] * size[2] < 0;
+      const named = part => model.textures[part.texture]?.name, place = placed(at, turn, size), middle = apply(place, model.middle), mirrored = size[0] * size[1] * size[2] < 0;
       return model.parts.map(part => ({ mesh: this.painter.mesh(posed(part, null)), sky, second: part.second, middle, order: first ? Infinity : last ? -Infinity : null,
-        slide: map.slides.get(model.textures[part.texture]?.name), given: { place, mirrored, join: part.join, both: part.both, hides: !part.second || first, least: MAP_LEAST,
-          picture: this.look(map.pictures.get(model.textures[part.texture]?.name)) } }));
+        slide: map.slides.get(named(part)), change: map.changes.get(named(part)), given: { place, mirrored, join: part.join, both: part.both, hides: !part.second || first, least: MAP_LEAST,
+          picture: this.look(map.pictures.get(named(part))) } }));
     });
   }
 
@@ -127,14 +129,20 @@ export class Stage {
     this.painter.change(this.arrows, Float32Array.from([...players.flatMap(arrow(PLAYER)), ...enemies.flatMap(arrow(ENEMY))]));
   }
 
-  // As the game does it: what is behind all, what is solid and, from far to near, the rest.
+  // As the game does it: what is behind all, what is solid and, from far to near, the rest. The air
+  // is before all but the sky; for who looks from farther than one plays, as much as from there.
   // more(painter) draws after it, with the same camera.
   draw(camera, more) {
-    const { painter } = this, shape = painter.fit(), steps = performance.now() / 1000 * STEPS;
-    const one = ({ mesh, slide, given }, more) => painter.draw(mesh, { ...given, slide: slide?.map(speed => speed * steps % 1), ...more });
-    painter.start(seen(camera, shape), axes(camera), this.back);
+    const { painter } = this, shape = painter.fit(), steps = performance.now() / 1000 * CHANGE_STEPS, air = this.map?.air;
+    const one = ({ mesh, slide, change, given }, more) => {
+      const now = change && changeAt(change, steps);
+      painter.draw(mesh, { ...given, other: now && this.look(now.picture), share: now?.share, slide: slide?.map(speed => speed * steps % 1), ...more });
+    };
+    painter.start(seen(camera, shape), axes(camera), air ? [...air.back, 1] : this.back);
+    painter.air(null);
     if (!this.pieces.length && this.floor !== false) painter.draw(this.grid, { lines: true, join: "over" });
     for (const piece of this.pieces) if (piece.sky) one(piece, { place: moved(camera.from, 0), over: true });
+    painter.air(air, camera instanceof Orbit ? Math.max(0, camera.far - NEAR) : 0);
     for (const piece of this.pieces) if (!piece.second && !piece.sky) one(piece);
     const rest = this.pieces.filter(piece => piece.second && !piece.sky).map(piece => ({ far: piece.order ?? long(less(piece.middle, camera.from)), draw: () => one(piece) }));
     for (const who of this.figures.values()) {
@@ -144,6 +152,7 @@ export class Stage {
     }
     for (const { draw } of rest.sort((a, b) => b.far - a.far || 0)) draw();
     more?.(painter, camera);
+    painter.air(null);
     painter.draw(this.arrows, { join: "over", over: true });
     painter.draw(this.lines, { lines: true, join: "over", over: true });
   }

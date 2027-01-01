@@ -23,11 +23,17 @@ export function fighter(name) {
 export const takesScript = who => who?.kind === "story" || who?.kind === "own";
 export const isBoss = who => Boolean(who) && who.kind !== "enemy";
 
+// Who has to be by himself in his round, and the map where he fights if it can be no other.
+export const fillsRound = who => store.tables.fillRound.includes(who?.code);
+export const roomOf = who => Object.entries(store.tables.rooms).find(([, number]) => number === store.tables.roomOf[who?.code])?.[0];
+
 // {name, number, own}
 export function mapNamed(name) {
-  const own = lookup(mapsOwn(), name), known = own ?? lookup(Object.entries(store.tables.maps), name);
+  const own = lookup(mapsOwn(), name), known = own ?? lookup(Object.entries({ ...store.tables.maps, ...store.tables.rooms }), name);
   return known ? { name: known[0], number: Number(known[1]), own: Boolean(own) } : null;
 }
+// A picture can be that of any map, by its number.
+export const mapPictured = name => mapNamed(name) ?? (/^\d+$/.test(name) ? { name, number: Number(name), own: false } : null);
 export const mapFile = number => `vs${String(number).padStart(2, "0")}`;
 
 export function movesOf(code) {
@@ -35,8 +41,8 @@ export function movesOf(code) {
 }
 
 // The numbers of the game's pictures of its missions (ar_<n> and arbg_<n>), as FightPack.h has them.
-const FACES = { m08: 3, b01: 6, b10: 1, b11: 5, b12: 9, b13: 12, b40: 2, b50: 4, b90: 10 };
-const PLACES = [0, 0, 8, 1, 0, 7, 0, 0, 2, 3, 4, 0, 9, 5, 6, 0, 11, 10];
+const FACES = { m08: 3, b01: 6, b10: 1, b11: 5, b12: 9, b13: 12, b40: 2, b50: 4, b71: 7, b81: 15, b82: 16, b83: 13, b90: 10 };
+const PLACES = [0, 0, 8, 1, 0, 7, 0, 0, 2, 3, 4, 0, 9, 5, 6, 0, 11, 10, 10, 0, 9];      // The next ones are the mod's own.
 const twoDigits = number => String(number).padStart(2, "0");
 export const facePicture = code => FACES[code] ? `ar_${twoDigits(FACES[code])}` : null;
 export const placePicture = number => PLACES[number] ? `arbg_${twoDigits(PLACES[number])}` : null;

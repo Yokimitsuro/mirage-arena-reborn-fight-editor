@@ -56,7 +56,9 @@ function studio(wide, high) {              // The same one for all, as large as 
   return stage;
 }
 
+const STANDING = { b82: "b85" };        // He starts as his glider, and he is known by the other one.
 function figureThumb(code) {
+  code = STANDING[code] ?? code;
   return drawing(`figure ${code}`, async () => {
     const { motions } = await figureOf(code);
     studio(SIDE, SIDE);
@@ -73,7 +75,7 @@ const placeCanvas = canvas => canvas ? taken(canvas) : null;
 function placeThumb({ number, own }) {
   return drawing(`place ${number}`, async () => {
     const known = own ? null : placePicture(number);
-    if (known) return placeCanvas(await missionPicture(known));
+    if (!own) return placeCanvas(known && await missionPicture(known));
     // One of its own has no picture in the game: as its first player sees it.
     const { player, boss } = await placesOf({ number });
     studio(SIDE * 1.6, SIDE);
@@ -114,6 +116,7 @@ function shown(promise, classes, name) {
   promise.then(address => { if (address) picture.style.backgroundImage = `url("${address}")`; else picture.classList.add("none"); });
   return picture;
 }
-export const figure = who => who ? shown(figureThumb(who.code), "thumb", who.name) : h("span.thumb.none");
+const IN_PIECES = ["b71"];              // The game puts him together in the fight: its picture has him whole.
+export const figure = who => who ? shown(IN_PIECES.includes(who.code) ? faceThumb(who) : figureThumb(who.code), "thumb", who.name) : h("span.thumb.none");
 export const face = who => who ? shown(faceThumb(who), "thumb", who.name) : h("span.thumb.none");
 export const place = map => map ? shown(placeThumb(map), "place", map.name) : h("span.place.none");

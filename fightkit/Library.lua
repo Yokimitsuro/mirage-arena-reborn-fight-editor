@@ -149,6 +149,281 @@ Fight.bosses.b01ex00 = {      -- The Unknown
     end,
 }
 
+-- The rest of the story's. What each of them does next is in a list of its own, or nowhere: after
+-- a move that the script asked for, they wait as they do after one of theirs.
+local function empties_its_list(self)
+    self.stack:clear()
+    self.stack:push("Idling")
+end
+
+Fight.bosses.b10ex00 = {      -- Vanitas
+    attacks = {
+        combo = "SuccessionAttack1", second_combo = "SuccessionAttack2", dark_firaga = "DarkFiraga",
+        dark_thundaga = "DarkThundaga", shadow_dive = "ShadowDiving",
+        falling_strike = "WarpAttack1", dark_cannon = "WarpAttack2",
+    },
+    answers = {cartwheel = "Cartwheel", jump_back = "BackhandsSpringJump", warp = "Warp1"},
+    quiet = {"Idling", "TargetMove", "Search1", "Search2", "Wander"},
+    motions = {idle = "010", run = "040", combo = "300"},
+    voices = 104,
+    ready = empties_its_list,
+    more_health = true,
+}
+
+Fight.bosses.b63ex00 = {      -- Vanitas and Ventus in one
+    attacks = {
+        combo = "SuccessionAttack2", dark_thundaga = "DarkThundaga", light_pillars = "GrandCross",
+        ultimate_charge = "UltimateCharge", shadow_dive = "ShadowDiving", falling_strike = "WarpAttack2",
+    },
+    answers = {cartwheel = "Cartwheel", jump_back = "BackhandsSpringJump", warp = "Warp2"},
+    quiet = {"Idling", "TargetWalk", "TargetMove", "Wander"},
+    motions = {idle = "010", combo = "300"},
+    voices = 104,
+    ready = empties_its_list,
+    more_health = true,
+}
+
+Fight.bosses.b50ex00 = {      -- Terra-Xehanort
+    attacks = {
+        combo = "Combo", far_command = "DistanceAttackCommand3",
+    },
+    answers = {evade = "EvasionAction", warp = "WarpMove"},
+    quiet = {"BattleIdling", "BattleSearchIdling", "Move", "Front_Move", "Approache"},
+    idle = "BattleIdling",
+    voices = 108,
+    ready = function(self)
+        self.stack:clear()
+        self.stack:push("BattleIdling")
+    end,
+    more_health = true,
+}
+
+Fight.bosses.b30ex00 = {      -- Braig
+    attacks = {
+        round_shots = "RoundShoot", dash_shots = "DashShoot", charged_shot = "ChargeShoot",
+        upside_down_shots = "InvertedShoot", warp_shots = "WarpShoot", ultima = "ArutemaShoot",
+    },
+    answers = {escape = "Escape"},
+    quiet = {"Idling", "WaitIdling"},
+    voices = 109,
+    ready = empties_its_list,
+    more_health = true,
+    places = function(self, home)
+        self.CenterVecter = home(0, 0, 0)
+        self.CenterArutemaVecter = home(0, 4, 0)
+        -- His script has put him already in the middle of his own room.
+        Entity.SetLocalPos(self.myHandle, self.CenterVecter)
+        Entity.SetOldLocalPos(self.myHandle, self.CenterVecter)
+    end,
+}
+
+Fight.bosses.b02ex00 = {      -- The Dark Hide
+    attacks = {
+        claw = "ScratichFast1", right_claw = "Scratich_Right", left_claw = "Scratich_Left",
+        tail = "TailAttack", rush = "RushAttack1", bite = "JumpBite", rolling = "ChainRoll",
+        nova = "SparNova",
+    },
+    answers = {step_back = "BackStep", feint = "FeintJump"},
+    quiet = {"Idling", "Idling1", "Idling2", "RightAndLeftMove", "FormerStep"},
+    ready = empties_its_list,
+    more_health = true,
+    from_home = {
+        WallNow = true, WallEnd = true, SetMapOutDist = true, Battole1Rush = true, ScratichFast1 = true,
+        ScratichFast11 = true, Scratich1 = true, Scratich11 = true, TailAttack1 = true,
+    },
+    goes_for_everybody = true,
+    mend = function(states)
+        -- His second part starts with a scene of his room: its cameras, and where he and the
+        -- player stand in it. Here he only changes, and roars.
+        local scene = states.NextBattleSetup
+        function scene.OnBeginState(self)
+            Entity.ClearSpeed(self.myHandle)
+            self:OutEyeLight()
+            self:SetEyeLight2()
+            self:setMotionNoCheck("012", 1, 1)
+            self.mirageRoars = 120
+        end
+        function scene.OnUpdate(self)
+            self.mirageRoars = self.mirageRoars - Entity.GetFrameRate(self.myHandle)
+            if self.mirageRoars <= 0 then
+                self:GotoState("Idling")
+            end
+        end
+        function scene.OnEndState(self)
+            self:changeTexAnim()
+            self.AttackFlag = 0
+        end
+    end,
+}
+
+Fight.bosses.b01he00 = {      -- Hades
+    attacks = {
+        fire_claws = "FingernailofFire", mega_fire = "MegaFire", crossing_blades = "BladesCrossing",
+        freeze = "Freeze",
+    },
+    quiet = {"Idling", "Move", "Search", "Watching"},
+    voices = 116,
+    more_health = true,
+}
+
+Fight.bosses.b40he00 = {      -- Zack
+    attacks = {
+        combo = "ComboAttack", light_wave = "Hakougeki", climb_hazard = "Climbhazard",
+    },
+    answers = {jump_back = "BackJump", short_jump_back = "BackJump_Short"},
+    quiet = {"Idling", "Move", "Approache"},
+    ready = function(self)
+        self.stack:clear()
+        self.stack:push("Move")
+    end,
+    more_health = true,
+}
+Fight.bosses.b30he00 = Fight.bosses.b40he00      -- Zack, in the dark
+
+Fight.bosses.b01sb00 = {      -- Maleficent
+    attacks = {
+        staff = "StaffAttack", meteor = "Meteor", thunder = "Thunder", thundaga = "Thundaga",
+        sleep_lights = "CharmFlash", soldiers = "SoldierSummons",
+    },
+    answers = {teleport = "Teleport"},
+    quiet = {"IdlingA", "IdlingB", "IdlingC", "Idling", "Move", "Wander"},
+    idle = "IdlingA",
+    voices = 114,
+    ready = function(self)
+        self.stack:clear()
+        self.stack:push("IdlingA")
+    end,
+    more_health = true,
+    without = {fairy = true},      -- Ventus's own, with a command of that fight.
+    from_home = {Move = true, ChangeWarpState = true},
+    mend = function(states, class)
+        -- Where she goes is a place of her room, or behind whom she wants to hit.
+        for _, name in ipairs({"Move", "ChangeWarpState"}) do
+            local action = class[name]
+            class[name] = function(self, ...)
+                self.mirageTeleports = true
+                return action(self, ...)
+            end
+        end
+        local teleport = states.Teleport.OnUpdate
+        function states.Teleport.OnUpdate(self)
+            if self.mirageTeleports and self.warpPosUpdate ~= true and self.mirageHome then
+                self.warpPos:set(self.warpPos:getx() + self.mirageHome.x,
+                    self.warpPos:gety() + self.mirageHome.y, self.warpPos:getz() + self.mirageHome.z)
+            end
+            self.mirageTeleports = nil
+            return teleport(self)
+        end
+        -- Her soldiers are one of each in turn, and not by chance: the same for everyone.
+        local summon = states.SoldierSummons.OnUpdate
+        function states.SoldierSummons.OnUpdate(self)
+            local create = Entity.CreateEntity
+            function Entity.CreateEntity(name, place, ...)
+                local turn = 1
+                for which, soldier in pairs(self.soilder) do
+                    turn = Entity.IsAlive(soldier) == false and which or turn
+                end
+                if self.mirageHome then
+                    place:set(place:getx() + self.mirageHome.x, place:gety() + self.mirageHome.y,
+                        place:getz() + self.mirageHome.z)
+                end
+                return create(turn % 2 == 0 and "m02sb00" or "m01sb00", place, ...)
+            end
+            local ran, problem = pcall(summon, self)
+            Entity.CreateEntity = create
+            if not ran then
+                error(problem, 0)
+            end
+        end
+    end,
+}
+
+Fight.bosses.b01pp00 = {      -- Captain Hook
+    attacks = {
+        stab = "RushStab", crossed_cuts = "RushXCutting", jump_cut = "JumpCutting",
+        many_stabs = "DisturbStab", small_bombs = "PresentBombSmall", big_bomb = "PresentBombLarge",
+    },
+    answers = {guard = "Guard", evade = "Evade", step_back = "BackStep", anger = "Angry"},
+    quiet = {"Idling", "TargetMove", "Step", "LosingBreath"},
+    voices = 131,
+    ready = empties_its_list,
+    more_health = true,
+    mend = function(states)
+        -- Below the ground of his room there is the sea, and he jumps out of it to the deck. Other
+        -- maps have their ground lower, and nothing of that.
+        function states.Jump.OnBeginState() end
+        function states.Jump.OnUpdate(self)
+            self:GotoState("Idling")
+        end
+    end,
+}
+
+Fight.bosses.b20pp00 = {      -- Peter Pan
+    attacks = {
+        stab = "Attack1", flying_stab = "Attack2", spin = "Attack3", dive = "Attack4",
+    },
+    quiet = {"Idling", "Move", "BeforeAttackIdling"},
+    voices = 130,
+    ready = empties_its_list,
+    more_health = true,
+    from_home = {Move = true},
+}
+
+Fight.bosses.b10ls00 = {      -- Captain Gantu
+    attacks = {
+        blaster = "BlasterShot", many_shots = "RandomBlaster", chop = "Cuttingdown", tackle = "Tackle",
+    },
+    quiet = {"Idling", "Move"},
+    voices = 141,
+    more_health = true,
+    goes_for_everybody = true,
+}
+
+Fight.bosses.b01ls00 = {      -- Metamorphosis
+    attacks = {
+        punch = "Punch", spin = "SpinAttack", dive = "SpiralDiving", slalom = "SpiralGiantSlalom",
+        thunder_rain = "ThundagaShower", shots = "Trybaster",
+    },
+    answers = {take_off = "TakeOff", land = "Landing", flee = "Flee"},
+    quiet = {"Idling", "AirIdling", "AirWander", "AirWander2", "GroundWander", "Think"},
+    voices = 143,
+    ready = empties_its_list,
+    more_health = true,
+    without = {WarpCore = true},   -- What the player has to defend in the story.
+    from_home = {GroundWander = true, AirWander = true},
+    mend = function(states)
+        -- So it holds on to nothing.
+        function states.StickFastToWarpCore.OnBeginState() end
+        function states.StickFastToWarpCore.OnEndState() end
+        function states.StickFastToWarpCore.OnUpdate(self)
+            self:GotoState(self.stack:pop(1))
+        end
+    end,
+}
+
+Fight.bosses.b01sw00 = {      -- The Mad Treant
+    attacks = {
+        swing = "Attack1", spin = "SpinBonber", falling_fruit = "MeteorCannon", roots = "RoootSpier",
+        dive = "Ground_diver", poison = "JumpingPoison",
+    },
+    answers = {counter = "Counter", anger = "Anger", jump_away = "EscapeJumping"},
+    quiet = {"Idling", "Move", "RandomMove", "Approach", "Search"},
+    ready = empties_its_list,
+    more_health = true,
+    from_home = {EscapeJumping = true, CreateSpier = true},
+}
+
+Fight.bosses.b01cd00 = {      -- The Symphony Master
+    attacks = {
+        big_baton = "BigBatonAttack", thrown_baton = "BatonThrow", jump = "JumpAttack",
+        spin = "SpinAttack", instruments = "MusicalInstrumentAttack", orchestra = "OrchestraHit",
+    },
+    answers = {hysteria = "Hysteria"},
+    quiet = {"Idling", "Move", "Wait"},
+    ready = empties_its_list,
+    more_health = true,
+}
+
 -- What the mod mends in his own script, for a copy of him with another name.
 --@ERAQUS@
 
@@ -220,6 +495,166 @@ local function options(given, allowed, what)
     end})
 end
 local NOTHING = false   -- An option that is not there unless it is given.
+
+-- ---------------------------------------------------------------------------------------
+-- The places that some scripts of the story know by heart are of their own rooms, counted from
+-- the middle. In a fight, the middle is where the boss was placed.
+-- ---------------------------------------------------------------------------------------
+local function is_vector(value)
+    local ran, x = pcall(function() return value:getx() end)
+    return ran and type(x) == "number"
+end
+
+local function shift(vector, home, way)
+    vector:set(vector:getx() + home.x * way, vector:gety() + home.y * way, vector:getz() + home.z * way)
+end
+
+-- The game's functions that take or give a place, as if the map's middle were the boss's home.
+local function from_there(home)
+    local list = {}
+    local function instead(space, name, how)
+        if space[name] then
+            list[#list + 1] = {space, name, how(space[name])}
+        end
+    end
+    for _, name in ipairs({"GetWorldPos", "GetWorldPos2"}) do
+        instead(Entity, name, function(own)
+            return function(out, ...)
+                own(out, ...)
+                shift(out, home, -1)
+            end
+        end)
+    end
+    -- In which of what they are given the place is.
+    local function takes(space, name, at)
+        instead(space, name, function(own)
+            return function(...)
+                local given = {...}
+                if not is_vector(given[at]) then
+                    return own(...)
+                end
+                shift(given[at], home, 1)
+                local result = own(...)
+                shift(given[at], home, -1)
+                return result
+            end
+        end)
+    end
+    for _, name in ipairs({"SetLocalPos", "SetOldLocalPos", "CalcDistance", "CalcDistanceSq", "CalcDistanceXZ",
+        "CalcDistanceXZSq", "CalcDirection", "TurnTargetDegree", "TurnTargetYDegree"}) do
+        takes(Entity, name, 2)
+    end
+    takes(Entity, "SetEffect", 4)
+    takes(Bullet, "CreateBullet", 2)
+    takes(Entity, "CreateEntity", 2)
+    instead(Collision, "IntersectRayBg", function(own)
+        return function(out, kind, from, to, ...)
+            shift(from, home, 1)
+            shift(to, home, 1)
+            local result = own(out, kind, from, to, ...)
+            shift(from, home, -1)
+            shift(to, home, -1)
+            if out ~= from and out ~= to then
+                shift(out, home, -1)
+            end
+            return result
+        end
+    end)
+    return list
+end
+
+-- Puts them there, or back.
+local function swap(list)
+    for _, one in ipairs(list) do
+        local space, name = one[1], one[2]
+        space[name], one[3] = one[3], space[name]
+    end
+end
+
+local function guarded(after, ...)
+    local results = {pcall(...)}
+    after()
+    if not results[1] then
+        error(results[2], 0)
+    end
+    return unpack(results, 2)
+end
+
+-- Its home, and what it does in its room's own places, from there. And what it makes that is only
+-- for its own fight, left out.
+local function give_home(known, class)
+    local function wrapped(action)
+        return function(self, ...)
+            local home = self.mirageHome
+            if not home or self.mirageThere or (home.x == 0 and home.y == 0 and home.z == 0) then
+                return action(self, ...)
+            end
+            local list = from_there(home)
+            self.mirageThere = list   -- One inside another: once.
+            swap(list)
+            return guarded(function()
+                swap(list)
+                self.mirageThere = nil
+            end, action, self, ...)
+        end
+    end
+    -- The state that comes after is not seen from there, unless it is another of them.
+    local goto_state = known.from_home and class.GotoState
+    if goto_state then
+        function class.GotoState(self, ...)
+            local list = self.mirageThere
+            if not list then
+                return goto_state(self, ...)
+            end
+            swap(list)
+            self.mirageThere = nil
+            return guarded(function()
+                self.mirageThere = list
+                swap(list)
+            end, goto_state, self, ...)
+        end
+    end
+    for name in pairs(known.from_home or {}) do
+        local state = class.states[name]
+        if class[name] then
+            class[name] = wrapped(class[name])
+        elseif state then
+            for _, part in ipairs({"OnBeginState", "OnUpdate"}) do
+                state[part] = state[part] and wrapped(state[part])
+            end
+        end
+    end
+    -- In the story there is only one to go for, and some scripts do not look for more.
+    for _, state in pairs(known.goes_for_everybody and class.states or {}) do
+        local begin = state.OnBeginState
+        function state.OnBeginState(self, ...)
+            begin(self, ...)
+            if is_host(self) and self.targetHandle == Player.GetHandle() then
+                self.targetHandle = Enemy.SearchAttackEntity(self.myHandle, SEARCH_TYPE_NEAR)
+            end
+        end
+    end
+    local init = class.OnInit
+    function class.OnInit(self, handle, ...)
+        local place = FVECTOR3.new(0, 0, 0)
+        Entity.GetWorldPos(place, handle)
+        local home = {x = place:getx(), y = place:gety(), z = place:getz()}
+        self.mirageHome = home
+        local create = Bullet.CreateBullet
+        function Bullet.CreateBullet(name, ...)
+            if known.without and known.without[name] then
+                return NULL_HANDLE
+            end
+            return create(name, ...)
+        end
+        guarded(function() Bullet.CreateBullet = create end, init, self, handle, ...)
+        if known.places then
+            known.places(self, function(x, y, z)
+                return FVECTOR3.new(home.x + x, home.y + y, home.z + z)
+            end)
+        end
+    end
+end
 
 -- ---------------------------------------------------------------------------------------
 -- "me": the boss, inside one of its moves.
@@ -1410,6 +1845,9 @@ local function what_is_known(boss, class)
     end
     if known and known.mend and not rawget(class, "bbsOnlineHold") then
         known.mend(class.states, class)
+    end
+    if known and (known.places or known.from_home or known.without or known.goes_for_everybody) then
+        give_home(known, class)
     end
     known = known or {}
     boss.idle = known.idle or "Idling"

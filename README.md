@@ -31,6 +31,7 @@ Players who do not have your mod see the room, but they need it to come in.
 | Without code | |
 |---|---|
 | Fights | Name in six languages, level, stars, Arena Level, music, pictures, up to nine rounds |
+| Who comes out | Nearly sixty enemies and bosses of the game, also the secret ones and those of the story |
 | Scenes | How a boss comes in: cameras you place by moving the view, animations, effects, sounds, music |
 | Effects | Layers made of your own PNGs, seen as you change them on a character or a map |
 | Walls | Which ones show an effect when somebody runs into them |

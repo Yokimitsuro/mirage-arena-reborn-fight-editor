@@ -103,9 +103,7 @@ def read_places(data):
 
 def moves_of(code):
     """FightKit's list of what a script can say of a boss, and the number of each of his named animations."""
-    library = (kit.HERE / "Library.lua").read_text("utf-8")
-    profile = re.search(rf"(?ms)^Fight\.bosses\.{code} = \{{(.*?)^\}}", library)
-    named = re.search(r"(?ms)^    motions = \{(.*?)\}", profile[1]) if profile else None
+    named = re.search(r"(?ms)^    motions = \{(.*?)\}", kit.profile_of(code))
     return {**kit.moves_of(code), "numbers": dict(re.findall(r'(\w+) = "(\w+)"', named[1])) if named else {}}
 
 
@@ -113,6 +111,7 @@ def tables():
     """What FightKit knows by its name."""
     return {
         "enemies": kit.ENEMIES, "arenaBosses": kit.ARENA_BOSSES, "storyBosses": kit.STORY_BOSSES, "maps": kit.MAPS,
+        "rooms": kit.ROOMS, "roomOf": kit.ROOM_OF, "fillRound": sorted({*kit.GROUPS, *kit.ROOM_OF}),
         "otherFaces": kit.OTHER_FACES, "songs": list(kit.SONGS_OF), "copied": list(kit.COPIED),
         "modEffects": sorted(kit.MOD_EFFECTS), "mapPictures": sorted(kit.MAP_PICTURES),
         "moves": {code: moves_of(code) for code in kit.STORY_BOSSES.values()},

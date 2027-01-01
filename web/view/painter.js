@@ -4,22 +4,23 @@ import { DRAWN } from "../game/motion.js";
 
 const CORNERS = `#version 300 es
 layout(location=0) in vec3 at; layout(location=1) in vec2 spot; layout(location=2) in vec4 tint; layout(location=3) in vec3 way;
-uniform mat4 view, place; uniform vec2 slide; uniform vec3 across, upright; uniform float shines; out vec2 onPicture; out vec4 paint;
+uniform mat4 view, place; uniform vec2 slide, reach; uniform vec3 across, upright; uniform float shines; out vec2 onPicture; out vec4 paint; out float clear;
 void main() {
   gl_Position = view * place * vec4(at, 1.0);
   paint = tint;
+  clear = reach.x == reach.y ? 1.0 : clamp((gl_Position.w - reach.y) / (reach.x - reach.y), 0.0, 1.0);
   onPicture = spot + slide;
   if (shines > 0.5) { vec3 faces = normalize(mat3(place) * way); onPicture = 0.5 + 0.5 * vec2(dot(faces, across), dot(faces, upright)); }
 }`;
 const PIXELS = `#version 300 es
 precision highp float;
-uniform sampler2D picture; uniform vec4 color; uniform float pictured, solid, least;
-in vec2 onPicture; in vec4 paint; out vec4 seen;
+uniform sampler2D picture, other; uniform vec4 color; uniform vec3 fog; uniform float pictured, share, solid, least;
+in vec2 onPicture; in vec4 paint; in float clear; out vec4 seen;
 void main() {
   vec4 c = paint * color;
-  if (pictured > 0.5) c *= texture(picture, onPicture);
+  if (pictured > 0.5) c *= share > 0.0 ? mix(texture(picture, onPicture), texture(other, onPicture), share) : texture(picture, onPicture);
   if (c.a <= least) discard;
-  seen = vec4(c.rgb, max(c.a, solid));
+  seen = vec4(mix(fog, c.rgb, clear), max(c.a, solid));
 }`;
 // How something joins what is behind it: [of what is behind, how, how much of the page it hides].
 const JOINS = { solid: null, over: ["ONE_MINUS_SRC_ALPHA", "FUNC_ADD", "ONE"], glow: ["ONE", "FUNC_ADD", "ZERO"], shadow: ["ONE", "FUNC_REVERSE_SUBTRACT", "ZERO"] };
@@ -40,7 +41,8 @@ export class Painter {
     }
     gl.linkProgram(program);
     gl.useProgram(program);
-    this.at = Object.fromEntries(["view", "place", "picture", "color", "pictured", "solid", "least", "slide", "across", "upright", "shines"].map(name => [name, gl.getUniformLocation(program, name)]));
+    this.at = Object.fromEntries(["view", "place", "picture", "other", "share", "color", "pictured", "solid", "least", "slide", "across", "upright", "shines", "fog", "reach"].map(name => [name, gl.getUniformLocation(program, name)]));
+    gl.uniform1i(this.at.other, 1);
     this.compressed = gl.getExtension("WEBGL_compressed_texture_s3tc");
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -108,8 +110,15 @@ export class Painter {
     mesh.count = count;
   }
 
-  // given: {picture, place, color, join, least, slide, shines, lines, both (its two faces are seen),
-  // mirrored (its faces go round the other way), hides (what is behind it), over (nothing hides it)}
+  // What comes from now on is seen through this air (air.js), or through none. nearer: how much
+  // less than what there is from the camera counts.
+  air(air, nearer = 0) {
+    this.gl.uniform3fv(this.at.fog, air?.fog ?? [0, 0, 0]);
+    this.gl.uniform2fv(this.at.reach, air ? [air.from + nearer, air.to + nearer] : [0, 0]);
+  }
+
+  // given: {picture, other, share (of the other one), place, color, join, least, slide, shines, lines,
+  // both (its two faces are seen), mirrored (its faces go round the other way), hides (what is behind it), over (nothing hides it)}
   draw(mesh, given = {}) {
     if (!mesh.count) return;
     const { gl, at } = this, join = JOINS[given.join ?? "solid"];
@@ -120,6 +129,12 @@ export class Painter {
     gl.uniform1f(at.least, join ? 0 : given.least ?? LEAST);
     gl.uniform2fv(at.slide, given.slide ?? [0, 0]);
     gl.uniform1f(at.shines, given.shines ? 1 : 0);
+    gl.uniform1f(at.share, given.other ? given.share : 0);
+    if (given.other) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, given.other);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     if (given.picture) gl.bindTexture(gl.TEXTURE_2D, given.picture);
     if (join) {
       gl.enable(gl.BLEND);

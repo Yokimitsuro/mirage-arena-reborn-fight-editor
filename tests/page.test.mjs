@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isAir, readAir } from "../web/game/air.js";
+import { changeAt, isChanges, readChanges } from "../web/game/change.js";
 import { readModel } from "../web/game/model.js";
 import { posed } from "../web/game/motion.js";
 import { mistakes, outline } from "../web/lua.js";
@@ -137,4 +139,46 @@ test("a model is drawn as the game does it", () => {
   near(color(solid), [1, 0.5, 0.5, Math.fround(128 / 255)]);      // 128 is as the picture has it; of what hides, 255.
   near(color(both), color(solid));
   assert.deepEqual([...posed(solid, null).subarray(12, 15)], [0.5, 0, 0]);
+});
+
+// A picture of two by one dots: the first two of its sixteen colors.
+function madePicture() {
+  const bytes = new Uint8Array(0x10 + 0x30 + 4 + 64), data = new DataView(bytes.buffer);
+  bytes.set([..."TIM2"].map(one => one.charCodeAt(0)));
+  [[4, 64], [8, 4]].forEach(([at, value]) => data.setUint32(16 + at, value, true));
+  [[12, 0x30], [14, 16], [20, 2], [22, 1]].forEach(([at, value]) => data.setUint16(16 + at, value, true));
+  bytes.set([3, 4], 16 + 18);                // Colors of 32 bits, two dots in each byte.
+  bytes[0x40] = 0x10;
+  bytes.set([200, 100, 50, 255, 20, 40, 60, 255], 0x44);
+  return bytes;
+}
+// What changes it: in two steps to half of the same one without what was seen, and back. Of the two
+// ways that it has, the second.
+function madeChanges() {
+  const bytes = new Uint8Array(0x200), data = new DataView(bytes.buffer), way = 0x60, steps = 0xA0, colors = 0xC0;
+  const write = (at, name) => bytes.set([...name].map(one => one.charCodeAt(0)), at);
+  write(0, "TXA"); data.setUint16(6, 1, true);
+  write(0x10, "sign"); write(0x20, "picture");
+  data.setUint32(0x10 + 40, colors, true);
+  data.setUint16(0x10 + 48, 2, true); data.setUint16(0x10 + 50, 1, true); data.setUint32(0x10 + 52, way, true);
+  data.setInt16(way + 24 + 16, -2, true); data.setUint16(way + 24 + 18, 2, true); data.setUint32(way + 24 + 20, steps, true);
+  bytes.set([0, 50, 0, 0, 60], steps); bytes.set([50, 0, 0, 0, 60], steps + 12);
+  bytes.set([200, 100, 50, 0, 20, 40, 60, 255], colors);
+  return bytes;
+}
+test("a picture of a map goes and comes as in the game", () => {
+  const bytes = madeChanges();
+  assert.ok(isChanges(bytes) && !isAir(bytes));
+  const change = readChanges(bytes, new Map([["picture", madePicture()]])).get("picture");
+  assert.deepEqual([...change.steps[0].picture.pixels], [0, 0, 0, 0, 20, 40, 60, 255]);     // What is not seen has no color.
+  assert.deepEqual([0, 30, 60, 90, 120, 150, 60 * 1001].map(time => changeAt(change, time).share), [0, 0.25, 0.5, 0.25, 0, 0.25, 0.5]);
+  assert.equal(readChanges(bytes, new Map()).size, 0);
+});
+
+test("the air of a map", () => {
+  const bytes = new Uint8Array(0x50), data = new DataView(bytes.buffer);
+  bytes.set([80, 86, 68]); bytes.set([255, 0, 51], 0x10); bytes.set([0, 0, 255], 0x28);
+  data.setFloat32(0x14, 10, true); data.setFloat32(0x18, 200, true);
+  assert.ok(isAir(bytes) && !isChanges(bytes));
+  assert.deepEqual(readAir(bytes), { fog: [1, 0, 0.2], from: 10, to: 200, back: [0, 0, 1] });
 });
