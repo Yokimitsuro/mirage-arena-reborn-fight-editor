@@ -1,13 +1,15 @@
 // What the page says, in the language of who uses it.
 import { en } from "./en.js";
-import { es, wrongs } from "./es.js";
+import { es } from "./es.js";
+import { wrongs } from "./es-wrongs.js";
 
 const LANGUAGES = { en, es };
 let now = "en";
 
 export const language = () => now;
 export function setLanguage(code) {
-  now = code in LANGUAGES ? code : "en";
+  const short = code.slice(0, 2);          // "es-ES" is Spanish.
+  now = short in LANGUAGES ? short : "en";
   document.documentElement.lang = now;
 }
 
@@ -22,8 +24,10 @@ export function wrongIn(text) {
   text = text?.text ?? text;
   if (now === "en") return text;
   for (const [pattern, said] of wrongs) {
-    const found = pattern.exec(text);
-    if (found) return put(said, Object.fromEntries(found.slice(1).map((part, i) => [i + 1, part && pattern.inner ? wrongIn(part) : part ?? ""])));
+    const [, ...parts] = pattern.exec(text) ?? [];
+    if (!pattern.test(text)) continue;
+    const given = parts.map((part, i) => [i + 1, part && pattern.inner ? wrongIn(part) : part ?? ""]);
+    return put(said, Object.fromEntries(given));
   }
   return text;
 }

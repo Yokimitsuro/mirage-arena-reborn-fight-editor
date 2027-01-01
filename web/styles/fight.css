@@ -1,0 +1,47 @@
+/* A fight: its card, its maps and its rounds. */
+.mission { position: relative; height: 190px; border-radius: 10px; overflow: hidden; background: #0b101b; }
+.mission .back, .mission .front { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.mission .front { background-size: contain; background-repeat: no-repeat; background-position: right bottom; }
+.mission .back .place, .mission .front .thumb { width: 100%; height: 100%; border-radius: 0; background-color: transparent; }
+.mission .front .thumb { background-position: right center; background-size: contain; }
+.mission .told {
+  position: absolute; left: 0; bottom: 0; padding: 28px 14px 10px; width: 100%;
+  background: linear-gradient(#0000, #060a13e0); display: flex; flex-direction: column;
+}
+.missionname { font-size: 18px; text-shadow: 0 1px 4px #000; overflow-wrap: anywhere; }
+.stars { color: var(--main); letter-spacing: 2px; }
+.stars i { color: #ffffff38; font-style: normal; }
+.starpick button { font-size: 22px; color: #40507a; padding: 0 3px; line-height: 1; }
+.starpick button.on { color: var(--main); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.cards.maps { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.card {
+  display: flex; flex-direction: column; border-radius: 9px; overflow: hidden; background: #111a2c;
+  border: 2px solid transparent; text-align: center;
+}
+.card > span:last-child { padding: 5px 6px 7px; font-size: 12.5px; line-height: 1.25; }
+.card:hover:not(:disabled) { border-color: #3d5180; }
+.card.chosen { border-color: var(--main); }
+.thumb { display: block; aspect-ratio: 1; background: #2a354d center / contain no-repeat; border-radius: 6px; flex: none; }
+.place { display: block; aspect-ratio: 16 / 10; background: #0b101b center / cover; }
+.plus { display: grid; place-items: center; aspect-ratio: 16 / 10; font-size: 30px; color: var(--main); background: #0b101b; }
+.round {
+  border: 1px solid var(--edge); border-radius: 10px; padding: 12px; display: flex; flex-direction: column;
+  gap: 10px; background: #111a2c;
+}
+.roundhead { display: flex; align-items: center; gap: 8px; }
+.groups { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+.group { flex: 1 1 250px; max-width: 420px; display: flex; flex-direction: column; gap: 6px; }
+.grouphead { display: flex; justify-content: space-between; color: var(--quiet); font-size: 12.5px; }
+.groups > .button { align-self: center; }
+.enemy { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; background: var(--raised); }
+.enemy .thumb { width: 42px; }
+.enemy .who { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.enemy.boss .who { color: var(--main); }
+.enemy.bad .who { color: var(--bad); }
+.steps { display: flex; align-items: center; gap: 4px; }
+.steps b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.steps .button { min-height: 24px; width: 24px; padding: 0; }
+.filerow { display: grid; grid-template-columns: 42px minmax(90px, 1fr) minmax(120px, 2fr) auto; align-items: center; gap: 10px; }
+.filerow .thumb { width: 42px; }
+.who .thumb { width: 72px; }

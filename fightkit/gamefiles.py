@@ -28,6 +28,7 @@ ARCHIVE_ENTRY = struct.Struct("<IIII16s")    # kind, where it starts, its size, 
 
 SCRIPT = 0xC0000000                          # The kinds that name another file.
 FOLDERS = {0x53534F42: "arc/boss/", 0x45464645: "arc/effect/", 0x4D454E45: "arc/enemy/"}
+LANGUAGES = ("arc", "arc_en", "arc_fr", "arc_it", "arc_de", "arc_es")   # Where the archives of each are.
 
 
 class Entry:

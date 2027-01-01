@@ -1,41 +1,15 @@
 """The game's files, for the page to show what a fight has: only read, and only from here."""
-import json
 import pathlib
 import re
 
-import fightkit as kit
 import gamefiles as files
-from gamefiles import Wrong, need
+from gamefiles import need
 
-from . import ROOT
-
-SETTINGS = ROOT / "settings.json"
 SHOWN = re.compile(r"(?:arc|remastered/arc)/[A-Za-z0-9_./-]+\.(?:arc|dds)$")
-MOST_RECENT = 12
-PLACES_OF = ("e04", "b01")       # The players' of a map, and the enemies'.
-PLACE_GROUPS = files.PLACES_HEAD.size + 4 * 10     # How many groups it has and where they are.
-
-
-class Settings:
-    """What the editor remembers: where the game's files are and the last mods."""
-
-    def __init__(self, path=SETTINGS):
-        self.path = path
-        try:
-            self.kept = json.loads(path.read_text("utf-8"))
-        except (OSError, ValueError):
-            self.kept = {}
-
-    def get(self, key, other=None):
-        return self.kept.get(key, other)
-
-    def set(self, **given):
-        self.kept.update(given)
-        self.path.write_text(json.dumps(self.kept, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
-
-    def opened(self, folder):
-        recent = [folder] + [one for one in self.get("recent", []) if one != folder]
-        self.set(recent=recent[:MOST_RECENT])
+CAN_BE_COPIED = re.compile(r"(?!vs2\d)[a-z]{2}\d\d")       # Of the maps: not the online mod's.
+PLACES_OF = {"players": "e04", "enemies": "b01"}           # In a map of the Arena, the list of each.
+PLACE_GROUPS = files.PLACES_HEAD.size + 4 * 10             # How many groups it has and where they are.
+FAR_BELOW = 2                                              # Metres. Some wait under the floor.
 
 
 class Game:
@@ -68,24 +42,19 @@ class Game:
                 return folder / path
         return None
 
-    def archives(self, names, assets=None):
-        """[the archives of names that are there]"""
-        return [name for name in names if self.file(name, assets)]
-
     def maps(self):
         """Those that can be copied, by the letters of their world."""
-        return sorted(path.stem for path in (self.data / "arc/map").glob("*.arc") if re.fullmatch(r"[a-z]{2}\d\d", path.stem)
-                      and not re.fullmatch(r"vs2\d", path.stem)) if self.data else []
+        names = (path.stem for path in (self.data / "arc/map").glob("*.arc")) if self.data else ()
+        return sorted(name for name in names if CAN_BE_COPIED.fullmatch(name))
 
     def places(self, map_name, assets=None):
         """Where the players and the enemies start in a map of the Arena: {"players": [[x, y, z, turn]], ...}."""
         path = f"arc/preset/vs/{map_name}ex.arc"
-        file, found = self.file(path, assets), {"players": [], "enemies": []}
-        for entry in files.read_archive(file.read_bytes(), path) if file else []:
-            for what, group in zip(found, PLACES_OF):
-                if entry.name == f"{map_name}-{group}_.olo":
-                    found[what] = read_places(entry.data)
-        return found
+        file = self.file(path, assets)
+        entries = files.read_archive(file.read_bytes(), path) if file else []
+        lists = {entry.name: entry.data for entry in entries}
+        named = {what: lists.get(f"{map_name}-{group}_.olo") for what, group in PLACES_OF.items()}
+        return {what: read_places(data) if data else [] for what, data in named.items()}
 
 
 def read_places(data):
@@ -98,23 +67,4 @@ def read_places(data):
             row = files.PLACE.unpack_from(data, first + files.PLACE_SIZE * k)
             places.append([round(value, 3) for value in (*row[1:4], row[5])])
     floor = max((place[1] for place in places), default=0)
-    return [place for place in places if place[1] >= floor - 2]     # Some wait far below it.
-
-
-def moves_of(code):
-    """FightKit's list of what a script can say of a boss, and the number of each of his named animations."""
-    named = re.search(r"(?ms)^    motions = \{(.*?)\}", kit.profile_of(code))
-    return {**kit.moves_of(code), "numbers": dict(re.findall(r'(\w+) = "(\w+)"', named[1])) if named else {}}
-
-
-def tables():
-    """What FightKit knows by its name."""
-    return {
-        "enemies": kit.ENEMIES, "arenaBosses": kit.ARENA_BOSSES, "storyBosses": kit.STORY_BOSSES, "maps": kit.MAPS,
-        "rooms": kit.ROOMS, "roomOf": kit.ROOM_OF, "fillRound": sorted({*kit.GROUPS, *kit.ROOM_OF}),
-        "otherFaces": kit.OTHER_FACES, "songs": list(kit.SONGS_OF), "copied": list(kit.COPIED),
-        "modEffects": sorted(kit.MOD_EFFECTS), "mapPictures": sorted(kit.MAP_PICTURES),
-        "moves": {code: moves_of(code) for code in kit.STORY_BOSSES.values()},
-        "limits": {"rounds": kit.MOST_ROUNDS, "groups": kit.MOST_GROUPS, "together": kit.MOST_TOGETHER, "kinds": kit.MOST_KINDS,
-                   "effects": kit.MOST_EFFECTS, "name": kit.MOST_NAME, "song": kit.LAST_SONG, **kit.NUMBERS},
-    }
+    return [place for place in places if place[1] >= floor - FAR_BELOW]

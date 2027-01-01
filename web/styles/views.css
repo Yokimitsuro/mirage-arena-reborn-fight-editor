@@ -1,0 +1,63 @@
+/* Maps from above, views in 3D, and a scene along its time. */
+canvas.view, canvas.plan {
+  width: 100%; flex: 1; min-height: 260px; border-radius: 10px; background: #0d1220; touch-action: none;
+  display: block;
+}
+.panel canvas.view { flex: none; height: 260px; }
+canvas.plan { cursor: crosshair; }
+.screen {
+  position: relative; flex: 1 1 0; min-height: 200px; display: flex; justify-content: center;
+  align-items: center; overflow: hidden; border-radius: 10px; background: #000;
+}
+.screen canvas.view {
+  flex: none; width: auto; height: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 0;
+  min-height: 0;
+}
+.screen .over { position: absolute; left: 10px; top: 10px; display: flex; gap: 8px; align-items: center; }
+.flash { position: absolute; inset: 0; background: #fff; pointer-events: none; opacity: 0; }
+.timeline {
+  flex: none; position: relative; max-height: 36%; overflow: auto; background: #0a0f19;
+  border: 1px solid var(--edge); border-radius: 10px; padding-bottom: 6px; user-select: none;
+}
+.trackrow { display: flex; min-height: 32px; }
+.trackrow:first-child { position: sticky; top: 0; z-index: 5; width: max-content; min-width: 100%; background: #0d1422; }
+.tracklabel {
+  position: sticky; left: 0; z-index: 3; flex: 0 0 118px; padding: 7px 10px; background: #0d1422;
+  color: var(--quiet); font-size: 12px;
+}
+.track { position: relative; flex: none; margin-right: 40px; border-top: 1px solid #16203a; }
+.ruler { cursor: ew-resize; border-top: 0; touch-action: none; }
+.tick {
+  position: absolute; top: 0; bottom: 0; padding: 6px 4px; border-left: 1px solid #26345a;
+  color: var(--quiet); font-size: 11px; white-space: nowrap;
+}
+.stretch {
+  position: absolute; top: 4px; bottom: 4px; border-radius: 6px; background: #223458; font-size: 11.5px;
+  color: #a9bfe8; padding: 3px 10px 0 16px; overflow: hidden; white-space: nowrap;
+}
+.stretch.dim { background: repeating-linear-gradient(45deg, #1a2338 0 6px, #131a2b 6px 12px); }
+.mark {
+  position: absolute; z-index: 2; top: 5px; height: 22px; padding: 0 8px; border-radius: 6px;
+  background: #34558f; font-size: 11.5px; line-height: 22px; white-space: nowrap; touch-action: none;
+  cursor: grab;
+}
+.mark.start, .mark.move { width: 13px; padding: 0; transform: translateX(-6px); background: var(--main); }
+.mark.move { height: 13px; top: 10px; border-radius: 2px; transform: translateX(-6px) rotate(45deg); }
+.mark.music { background: #3f7d5b; } .mark.white { background: #dfe6f5; color: #10182b; } .mark.sound { background: #6b4f97; }
+.mark.on { outline: 2px solid #fff; outline-offset: 1px; z-index: 3; }
+.playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bad); z-index: 2;
+  pointer-events: none;
+}
+.clock { min-width: 104px; font-variant-numeric: tabular-nums; }
+.layers { display: flex; flex-direction: column; gap: 3px; }
+.layer { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 7px; background: #111a2c; }
+.layer.on { background: var(--raised); box-shadow: inset 3px 0 0 var(--main); }
+.layer i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.layer .quiet { margin-left: auto; font-size: 12px; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; }
+.legend span::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px;
+  background: #58c7ff;
+}
+.legend .enemy { background: none; padding: 0; display: inline; } .legend .enemy::before { background: #ff6b7a; }

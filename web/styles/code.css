@@ -1,0 +1,33 @@
+/* Texts as they are written, and a script's numbers and words. */
+.codebox {
+  flex: 1; min-height: 240px; display: flex; border: 1px solid var(--edge); border-radius: 10px;
+  overflow: hidden; background: #0a0f19; --code: 13px/20px "Cascadia Code", Consolas, monospace;
+}
+.gutter { flex: 0 0 46px; overflow: hidden; background: #0d1422; }
+.lines { font: var(--code); padding: 10px 8px; text-align: right; color: #4f6089; }
+.lines .bad { color: #fff; background: #a33a44; border-radius: 4px; margin: 0 -4px; padding: 0 4px; }
+.paper { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.shown {
+  margin: 0; font: var(--code); padding: 10px; white-space: pre; position: absolute; top: 0; left: 0;
+  pointer-events: none; tab-size: 4;
+}
+textarea.code {
+  position: absolute; inset: 0; width: 100%; height: 100%; font: var(--code); padding: 10px; border: 0;
+  border-radius: 0; background: transparent; color: transparent; caret-color: #fff; resize: none;
+  white-space: pre; overflow: auto; tab-size: 4; outline: none;
+}
+textarea.code::selection { background: #3b5a94a0; }
+.shown .note {
+  color: #6f83b0; } .shown .word { color: #8dbdff; } .shown .string { color: #a9dc9a;
+  } .shown .number { color: #f6c177;
+}
+.words { display: flex; flex-direction: column; gap: 4px; }
+.words h3 { margin-top: 10px; }
+.wordrow { display: flex; flex-direction: column; padding: 6px 9px; border-radius: 7px; background: var(--panel); }
+.wordrow:hover { background: var(--raised); }
+.wordrow code { font: 12.5px Consolas, monospace; color: #a8ccff; overflow-wrap: anywhere; }
+.wordrow .quiet { font-size: 12.5px; }
+.phase { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 9px; background: var(--panel); }
+.weight { display: grid; grid-template-columns: minmax(80px, 1.2fr) 1fr 36px 24px; align-items: center; gap: 7px; }
+.motions { overflow: auto; max-height: 150px; }
+.motions .button { min-height: 26px; padding: 2px 9px; }

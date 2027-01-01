@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -15,7 +16,10 @@ import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from desk import checks, game, server          # noqa: E402  (desk says where FightKit is)
+from desk.desk import Desk                     # noqa: E402  (desk says where FightKit is)
+from desk.platforms import CONSOLES            # noqa: E402
+from desk.server import serve                  # noqa: E402
+from desk.settings import Settings             # noqa: E402
 from gamefiles import Wrong                    # noqa: E402
 
 
@@ -35,7 +39,7 @@ class WithAMod(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.folder = pathlib.Path(self.temporary.name) / "my mod"
-        self.desk = server.Desk(game.Settings(self.folder.parent / "settings.json"))
+        self.desk = Desk(Settings(self.folder.parent / "settings.json"))
         self.desk.new_mod(str(self.folder), 'It has "quotes": and more', "Somebody", "A fight")
 
     def texts(self):
@@ -73,6 +77,11 @@ class TheMod(WithAMod):
         self.assertIn("script Master Eraqus: hers.lua   # his\n# his.lua\n", self.texts()["one.txt"])
         self.assertEqual(self.desk.check(), [])
 
+    def test_names_written_by_hand(self):
+        (self.folder / "names.txt").write_text("boss Dark Eraqus: b21ex00\nboss : b22ex00\nmap  Old  Ruins: 30\nboss\n", "utf-8")
+        contents = self.desk.contents()
+        self.assertEqual((contents["bosses"], contents["maps"]), ({"Dark Eraqus": "b21ex00"}, {"Old  Ruins": 30}))
+
     def test_what_is_taken_away_is_kept(self):
         for turn in range(2):
             self.desk.save({"one.txt": f"{FIGHT}# {turn}\n"})
@@ -107,10 +116,10 @@ class TheFourPlatforms(WithAMod):
                          {"steam": (True, "manager"), "epic": (True, "manager"), "switch": (True, "copy"), "switch2": (True, "copy")})
         with zipfile.ZipFile(result["package"]["file"]) as package:
             names = set(package.namelist())
-        for start in ("assets/fights", *(f"{folder}/romfs/bbsonline/fights" for folder in checks.CONSOLES.values())):
+        for start in ("assets/fights", *(f"{folder}/romfs/bbsonline/fights" for folder in CONSOLES.values())):
             for name in ("one.txt", "master_eraqus.lua", "master_eraqus.scene", "arena.walls"):
                 self.assertIn(f"{start}/{name}", names)
-        for folder in ("assets", *(f"{folder}/romfs" for folder in checks.CONSOLES.values())):
+        for folder in ("assets", *(f"{folder}/romfs" for folder in CONSOLES.values())):
             self.assertTrue(any(re.match(rf"{re.escape(folder)}/kh1fx/e\w+\.fx$", name) for name in names), folder)
         self.assertFalse([name for name in names if name.endswith((".png", ".effect", ".half"))])
 
@@ -147,7 +156,7 @@ class TheDoor(WithAMod):
 
     def setUp(self):
         super().setUp()
-        self.server, address = server.serve(self.desk, 0)
+        self.server, address = serve(self.desk, 0)
         self.key = address.partition("#")[2]
         self.host = f"127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -180,9 +189,10 @@ class TheDoor(WithAMod):
 
     def test_what_it_gives(self):
         self.assertEqual(self.ask("GET", "/")[0], 200)
-        self.assertEqual(self.ask("GET", "/app.js")[0], 200)
+        self.assertEqual(self.ask("GET", "/pages/fight/index.js")[0], 200)
         self.assertEqual(self.ask("GET", "/", Host="evil.example")[0], 404)
-        for path in ("/../editor.py", "/%2e%2e/editor.py", "/..%5Ceditor.py", "/web/../../editor.py", "/C:/Windows/win.ini", "/settings.json"):
+        for path in ("/../editor.py", "/%2e%2e/editor.py", "/..%5Ceditor.py", "/web/../../editor.py", "/C:/Windows/win.ini",
+                     "/settings.json"):
             self.assertEqual(self.ask("GET", path, raw=True)[0], 404, path)
         for name in ("arc/../../mod.yml", "mod.yml", "/etc/passwd", "arc/boss/../../../x.arc"):
             self.assertEqual(self.ask("GET", f"/file?name={name}")[0], 404, name)
@@ -193,9 +203,40 @@ class TheDoor(WithAMod):
         self.assertEqual(self.ask("GET", "/do/check")[0], 404)
 
 
+class TheProgram(unittest.TestCase):
+    """As windows/ runs it: they talk by lines."""
+
+    def test_it_says_where_it_is_and_asks_for_a_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = pathlib.Path(folder) / "own/settings.json"
+            editor = subprocess.Popen([sys.executable, "-B", ROOT / "editor.py", "--hosted", "--settings", settings],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            late = threading.Timer(30, editor.kill)            # Or a flaw would have this waiting for ever.
+            late.start()
+            self.addCleanup(late.cancel)
+            with editor.stdin as hears, editor.stdout as says:
+                _, _, host, page = json.loads(says.readline())["address"].split("/")
+                given = {}
+
+                def choose():
+                    door = http.client.HTTPConnection(host, timeout=20)
+                    door.request("POST", "/do/ask_folder", json.dumps({"title": "Una carpeta ñ"}), {"X-Key": page[1:]})
+                    given["said"] = json.loads(door.getresponse().read())
+                    door.close()
+                asks = threading.Thread(target=choose)
+                asks.start()
+                self.assertEqual(json.loads(says.readline()), {"choose_folder": "Una carpeta ñ"})
+                hears.write(json.dumps(folder + "/ñ").encode() + b"\n")
+                hears.flush()
+                asks.join(20)
+                self.assertEqual(given["said"], folder + "/ñ")
+            self.assertEqual(editor.wait(20), 0)               # Nobody is there any more.
+
+
 class TheFiles(unittest.TestCase):
     def test_an_old_python_reads_them(self):
-        for path in [ROOT / "editor.py", *(ROOT / "desk").glob("*.py"), *(ROOT / "fightkit").glob("*.py"), *(ROOT / "tools").glob("*.py")]:
+        files = [path for folder in ("desk", "fightkit", "tools") for path in (ROOT / folder).glob("*.py")]
+        for path in [ROOT / "editor.py", *files]:
             ast.parse(path.read_text("utf-8"), str(path), feature_version=(3, 8))
 
 

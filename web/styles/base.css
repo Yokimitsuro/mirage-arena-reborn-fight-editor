@@ -1,0 +1,31 @@
+/* What all of the page is made of: its colors, its letters and its rows. */
+:root {
+  color-scheme: dark;
+  --back: #0c111c; --side: #101726; --panel: #151e31; --raised: #1d2941; --edge: #2a3856; --text: #e7ecf7; --quiet: #93a2c2;
+  --main: #f2b84b; --on-main: #1c1303; --blue: #6fb4ff; --bad: #ff7d86; --good: #7ddc9d;
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body, #page { height: 100%; margin: 0; }
+body { background: var(--back); color: var(--text); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 20px; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; }
+h3 { font-size: 13px; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+button:disabled { cursor: default; opacity: .4; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.quiet { color: var(--quiet); font-weight: 400; }
+p.quiet { font-size: 13px; }
+.bad { color: var(--bad); }
+.space { flex: 1; }
+.count { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count.bad { color: var(--bad); }
+.row { display: flex; align-items: center; gap: 8px; }
+.row.wrap { flex-wrap: wrap; }
+.row.end { justify-content: flex-end; }
+.column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 14px; }
+.two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 16px; align-items: start; }
