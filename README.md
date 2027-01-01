@@ -1,5 +1,7 @@
 # Mirage Arena Fight Editor
 
+![The fight editor, with the scene of a boss](preview.png)
+
 Make your own fights for the online Mirage Arena of [Mirage Arena Reborn](https://github.com/Yokimitsuro/mirage-arena-reborn), and see them while you do.
 
 You make a fight once. The same mod works on **Steam**, **Epic Games**, **Nintendo Switch** and **Nintendo Switch 2**.

@@ -11,3 +11,5 @@
 *.lock text eol=lf
 *.manifest text eol=lf
 *.ico binary
+*.png binary
+*.yml text eol=lf
