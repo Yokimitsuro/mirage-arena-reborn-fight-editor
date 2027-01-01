@@ -52,7 +52,8 @@ MOD_EFFECTS = {"he00_05", "he00_05b", "he_007", "xa_ex_3000"}
 
 MOST_ROUNDS, MOST_GROUPS, MOST_TOGETHER, MOST_KINDS, MOST_OWN_BOSSES, MOST_EFFECTS = 9, 4, 10, 4, 4, 8
 MOST_LETTERS, MOST_NAME, MOST_SCRIPT, MOST_FILE_NAME = 16384, 53, 65536, 60   # In bytes.
-NUMBERS = {"stars": (1, 5), "level": (1, 40), "arena level": (0, 30)}
+# The game has no enemies stronger than those of level 20.
+NUMBERS = {"stars": (1, 5), "level": (1, 20), "arena level": (0, 30)}
 
 
 def everybody():

@@ -110,7 +110,7 @@ export const es = {
   stars: "Estrellas",
   starsHelp: "La dificultad que enseña la lista. Solo informa.",
   level: "Nivel de los enemigos",
-  levelHelp: "Las misiones del juego van del 11 al 19.",
+  levelHelp: "Las misiones del juego van del 11 al 19. Los enemigos más fuertes que tiene son los de nivel 20.",
   levelHigh: "Más alto que cualquier misión del juego.",
   "arena level": "Nivel del Coso necesario",
   arenaLevelHelp: "Con menos nivel no se puede entrar. 0: cualquiera.",

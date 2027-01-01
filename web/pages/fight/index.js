@@ -64,7 +64,10 @@ function levels(fight, text) {
       said.textContent = target.value;
       fight.set(key, low === 0 && target.value === "0" ? "" : target.value, key);
     };
-    return field(t(key), h("div.with", h("input", { type: "range", min: low, max: high, value: value || low, oninput }), said), help);
+    // One that is out of the bar's reach shows at its end, where a click is no change for the browser.
+    const onclick = event => event.target.value !== said.textContent && oninput(event);
+    const bar = h("input", { type: "range", min: low, max: high, value: value || low, oninput, onclick });
+    return field(t(key), h("div.with", bar, said), help);
   };
   return [
     slide("level", limits.level, t("levelHelp")),

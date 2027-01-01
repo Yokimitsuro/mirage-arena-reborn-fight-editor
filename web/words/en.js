@@ -110,7 +110,7 @@ export const en = {
   stars: "Stars",
   starsHelp: "The difficulty shown in the list. It only informs.",
   level: "Enemy level",
-  levelHelp: "The game's missions go from 11 to 19.",
+  levelHelp: "The game's missions go from 11 to 19. Its strongest enemies are those of level 20.",
   levelHigh: "Higher than any mission of the game.",
   "arena level": "Arena level needed",
   arenaLevelHelp: "Players with less cannot enter. 0: anybody.",
