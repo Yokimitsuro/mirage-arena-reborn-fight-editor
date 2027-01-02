@@ -15,7 +15,7 @@ from .desk import Desk
 
 HOST, FIRST_PORT, PORTS = "127.0.0.1", 8355, 20
 WEB = ROOT / "web"
-MOST_BYTES = 40 << 20
+MOST_BYTES, LARGEST_SONG = 40 << 20, 300 << 20
 JSON, BYTES = "application/json", "application/octet-stream"
 # (What Windows has written for some of them may be anything.)
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml"}
@@ -23,7 +23,7 @@ HEADERS = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                               "img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+                               "img-src 'self' blob: data:; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
                                "frame-ancestors 'none'",
 }
 
@@ -53,7 +53,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
         path, given = urllib.parse.unquote(url.path), dict(urllib.parse.parse_qsl(url.query))
-        if path in ("/file", "/picture"):
+        if path in ("/file", "/picture", "/song"):
             return self.send_asset(path, given.get("name", "")) if self.allowed() else self.answer(403)
         file = (WEB / (path.lstrip("/") or "index.html")).resolve()
         if not self.allowed(keyed=False) or WEB.resolve() not in file.parents or not file.is_file():
@@ -61,7 +61,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(200, file.read_bytes(), TYPES.get(file.suffix) or mimetypes.guess_type(file.name)[0] or BYTES)
 
     def send_asset(self, path, name):
-        """A file of the game's, or a picture of the mod's."""
+        """A file of the game's, or a picture or a song of the mod's. Those of the game's go by their numbers."""
+        if path == "/song" and name.isdecimal():
+            song = self.desk.game.song(int(name))
+            return self.answer(200, song, BYTES) if song else self.answer(404)
         try:
             file = self.desk.game.file(name, self.desk.assets) if path == "/file" else self.desk.open_one().path(name)
         except Wrong:
@@ -74,7 +77,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
-        if not self.allowed() or not 0 <= size <= MOST_BYTES:
+        most = LARGEST_SONG if urllib.parse.urlsplit(self.path).path == "/song" else MOST_BYTES
+        if not self.allowed() or not 0 <= size <= most:
             self.close_connection = True
             return self.answer(403)
         body = self.rfile.read(size)
@@ -90,8 +94,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(code, json.dumps(result, ensure_ascii=False).encode())
 
     def do(self, url, body):
-        if url.path == "/picture":
-            return self.desk.open_one().save_picture(dict(urllib.parse.parse_qsl(url.query)).get("name", ""), body)
+        if url.path in ("/picture", "/song"):
+            project, name = self.desk.open_one(), dict(urllib.parse.parse_qsl(url.query)).get("name", "")
+            return project.save_picture(name, body) if url.path == "/picture" else project.save_song(name, body)
         _, start, name = url.path.rpartition("/do/")
         action = getattr(Desk, name, None)
         need(start and url.path == start + name and callable(action) and not name.startswith("_"), f"{name} is nothing it can do")

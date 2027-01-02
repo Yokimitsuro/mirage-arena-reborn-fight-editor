@@ -2,6 +2,7 @@
 import { CHANGE_STEPS, changeAt } from "../game/change.js";
 import { figureOf, mapOf } from "../game/load.js";
 import { idleOf, readMotion } from "../game/motion.js";
+import { filled } from "../game/picture.js";
 import { DRAWN, pose, posed } from "../game/pose.js";
 import { add, apply, axes, less, long, moved, onGround, placed, seen } from "./matrix.js";
 import { Orbit } from "./orbit.js";
@@ -37,7 +38,7 @@ export class Stage {
 
   look(picture) {
     if (!picture) return null;
-    if (!this.looks.has(picture)) this.looks.set(picture, this.painter.picture(picture));
+    if (!this.looks.has(picture)) this.looks.set(picture, this.painter.picture(filled(picture)));
     return this.looks.get(picture);
   }
 

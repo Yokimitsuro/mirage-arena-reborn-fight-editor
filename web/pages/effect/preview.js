@@ -1,5 +1,5 @@
 // An effect as it looks, over and over: alone, on somebody, in a map, or as it moves about.
-import { bossesOwn, fighter, mapFile, mapNamed, mapNames } from "../../core/names.js";
+import { bossesOwn, enemiesOwn, fighter, mapFile, mapNamed, mapNames } from "../../core/names.js";
 import { floorOf } from "../../core/places.js";
 import { store } from "../../core/store.js";
 import { wholeTime } from "../../formats/effect.js";
@@ -51,6 +51,7 @@ export class Preview {
     const { enemies, storyBosses } = store.tables;
     const people = {
       [t("nobody")]: [["", t("nobody")]], [t("ownBosses")]: asOptions(bossesOwn().map(([name]) => name)),
+      [t("ownEnemies")]: asOptions(enemiesOwn().map(([name]) => name)),
       [t("storyBosses")]: asOptions(Object.keys(storyBosses)), [t("enemies")]: asOptions(Object.keys(enemies)),
     };
     const places = [["", t("noMap")], ...asOptions(mapNames())];

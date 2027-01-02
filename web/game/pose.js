@@ -1,32 +1,39 @@
 // A model as a motion leaves it: where its bones are, and its corners with them.
-import { inverse, multiply, placed } from "../view/matrix.js";
+import { apply, inverse, multiply, sized, turned } from "../view/matrix.js";
 import { VERTEX } from "./model.js";
 import { CHANNELS, valueAt } from "./motion.js";
 
 // {places: where each bone is, moves: what takes the corners there} at a frame of a motion, or as
 // it was made without one. stay: he does not leave his place, wherever the motion takes him.
 export function pose(model, motion, frame, stay = true) {
-  const back = model.back ??= fromParents(model.bones, bone => bone.matrix).map(inverse);
+  const back = model.back ??= fromParents(model.bones, asMade).map(inverse);
   const places = fromParents(model.bones, (bone, i) => {
     const channels = motion?.bones[i];
-    return channels ? boneAt(channels, frame, stay && i === 0) : bone.matrix;
+    return channels ? boneAt(channels, frame, stay && i === 0) : asMade(bone);
   });
   return { places, moves: places.map((place, i) => multiply(place, back[i])) };
 }
 
-// own(bone, i): where each is from its parent.
+const asMade = ({ matrix }) => ({ matrix });
+
+// own(bone, i): {matrix, size}, how each is from its parent. As in the game, one that grows takes away
+// those that hang from it, but they do not grow with it.
 function fromParents(bones, own) {
-  const places = [];
+  const turns = [], places = [];
   bones.forEach((bone, i) => {
-    const { parent } = bone;
-    places[i] = parent >= 0 && parent < i ? multiply(places[parent], own(bone, i)) : own(bone, i);
+    const { parent } = bone, { matrix, size } = own(bone, i), hangs = parent >= 0 && parent < i;
+    turns[i] = hangs ? multiply(turns[parent], matrix) : matrix;
+    if (hangs) turns[i].set(apply(places[parent], matrix.subarray(12)), 12);
+    places[i] = size ? sized(turns[i], size) : turns[i];
   });
   return places;
 }
 
+// Between two frames the game turns it from one to the other by the short way.
 function boneAt(channels, frame, stays) {
-  const [x, y, z, px, py, pz, ...size] = values(channels, frame);
-  return placed(stays ? [0, py, 0] : [px, py, pz], [x, y, z], size);
+  const [, , , x, y, z, ...size] = values(channels, frame), before = Math.floor(frame);
+  const turns = [before, before + 1].map(one => values(channels, one).slice(0, 3));
+  return { matrix: turned(stays ? [0, y, 0] : [x, y, z], ...turns, frame - before), size };
 }
 function values(channels, frame) {
   const found = [0, 0, 0, 0, 0, 0, 1, 1, 1];

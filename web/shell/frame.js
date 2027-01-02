@@ -1,10 +1,11 @@
 // What is round a mod's pages: the bar, the list of what it has and what is wrong with it.
 import { endingOf, filesOf, stemOf, usersOf } from "../core/files.js";
 import { server } from "../core/server.js";
+import { songTitle } from "../core/songs.js";
 import { store } from "../core/store.js";
 import { askName, confirmed, doing } from "../ui/dialogs.js";
 import { button, fill, h, tabs } from "../ui/elements.js";
-import { choosePicture } from "../ui/pictures.js";
+import { choosePicture, chooseSong } from "../ui/take.js";
 import { t, wrongIn } from "../words/words.js";
 import { newEffect, newFight, newScene, newScript } from "./create.js";
 import { closeMod, languages, settings } from "./home.js";
@@ -42,7 +43,7 @@ export function step(way) {                // undo or redo: it goes to what has 
 // ---- the list of what the mod has
 
 export function drawList() {
-  const { pictures, bosses, maps } = store.mod, named = (kind, list) => Object.keys(list).map(name => `${kind} ${name}`);
+  const { pictures, songs, bosses, enemies, maps } = store.mod, named = (kind, list) => Object.keys(list).map(name => `${kind} ${name}`);
   fill(part(".side"),
     group(t("fights"), filesOf(".txt"), newFight),
     group(t("scripts"), filesOf(".lua"), newScript),
@@ -50,14 +51,18 @@ export function drawList() {
     group(t("effects"), filesOf(".effect"), newEffect),
     group(t("walls"), filesOf(".walls"), () => go("new walls")),
     group(t("ownBosses"), named("boss", bosses), () => go("new boss"), name => name.slice("boss ".length)),
+    group(t("ownEnemies"), named("enemy", enemies), () => go("new enemy"), name => name.slice("enemy ".length)),
     group(t("ownMaps"), named("map", maps), () => go("new map"), name => name.slice("map ".length)),
-    h("div.itemgroup",
-      h("div.itemhead", t("pictures"), button("+", choosePicture, { kind: "add", title: t("upload") })),
-      Object.keys(pictures).map(name => h("div.item.still", name))));
+    brought(t("pictures"), Object.keys(pictures), choosePicture),
+    brought(t("songs"), Object.keys(songs).map(songTitle), chooseSong));
+}
+function brought(label, names, add) {      // They have no page.
+  return h("div.itemgroup",
+    h("div.itemhead", label, button("+", add, { kind: "add", title: t("upload") })), names.map(name => h("div.item.still", name)));
 }
 function group(label, names, add, shown = stemOf) {
   const row = name => h(`button.item${name === now.name ? ".on" : ""}`, { type: "button", onclick: () => go(name) },
-    shown(name), store.wrongOf(name).length ? h("span.dot", { title: t("hasProblems") }) : null);
+    shown(name), store.wrongOf(name).some(one => !one.still) ? h("span.dot", { title: t("hasProblems") }) : null);
   return h("div.itemgroup",
     h("div.itemhead", label, button("+", add, { kind: "add", title: `${t("add")}: ${label}` })),
     names.map(row));
@@ -84,7 +89,7 @@ export function drawState() {
 
 export function fileHead(name) {
   const ending = endingOf(name), isFight = ending === ".txt", users = isFight ? [] : usersOf(name);
-  const words = [t("text"), store.wrongOf(name).length ? h("span.dot") : null];
+  const words = [t("text"), store.wrongOf(name).some(one => !one.still) ? h("span.dot") : null];
   return h("div.filehead",
     h("h1", stemOf(name), h("span.quiet", ending)),
     isFight ? null : h("span.quiet", users.length ? `${t("usedBy")} ${users.map(stemOf).join(", ")}` : t("usedByNone")),

@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isAir, readAir } from "../../web/game/air.js";
 import { changeAt, isChanges, readChanges } from "../../web/game/change.js";
+import { movesOf } from "../../web/game/figure.js";
 import { readModel } from "../../web/game/model.js";
-import { posed } from "../../web/game/pose.js";
+import { filled } from "../../web/game/picture.js";
+import { pose, posed } from "../../web/game/pose.js";
+import { placed, Same } from "../../web/view/matrix.js";
 import { near } from "./parts.mjs";
 
 // A model with three triangles: one that says its color, one that takes it and another way of being
@@ -71,6 +74,23 @@ function madeChanges() {
   bytes.set([200, 100, 50, 0, 20, 40, 60, 255], colors);
   return bytes;
 }
+test("who comes with something else moves as himself", () => {
+  const names = (...all) => all.map(name => ({ name })), cage = "arc/b14vs_000.pam", his = "arc/b10vs_000.pam";
+  assert.equal(movesOf("b10vs00.pmo", names("b10vs00.pmo", cage, his)).name, his);
+  assert.equal(movesOf("b81vs00.pmo", names("p11ex_014.pam", "b81vs_000.pam")).name, "b81vs_000.pam");
+  assert.equal(movesOf("b10vs00.pmo", names(cage)).name, cage);
+  assert.equal(movesOf("b10vs00.pmo", names("b10vs00.pmo")), undefined);
+});
+
+test("a picture has the size that the corners of a model count with", () => {
+  const dots = (...all) => new Uint8ClampedArray(all.flatMap(one => [one, one, one, 255]));
+  const { width, height, pixels } = filled({ width: 3, height: 3, pixels: dots(1, 2, 3, 4, 5, 6, 7, 8, 9) });
+  assert.deepEqual([width, height], [4, 4]);
+  assert.deepEqual(pixels, dots(1, 2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 9, 7, 8, 9, 9));
+  const even = { width: 2, height: 1, pixels: dots(1, 2) };
+  assert.equal(filled(even), even);
+});
+
 test("a picture of a map goes and comes as in the game", () => {
   const bytes = madeChanges();
   assert.ok(isChanges(bytes) && !isAir(bytes));
@@ -87,4 +107,21 @@ test("the air of a map", () => {
   data.setFloat32(0x14, 10, true); data.setFloat32(0x18, 200, true);
   assert.ok(isAir(bytes) && !isChanges(bytes));
   assert.deepEqual(readAir(bytes), { fog: [1, 0, 0.2], from: 10, to: 200, back: [0, 0, 1] });
+});
+
+test("a bone goes the short way from one frame to the next", () => {
+  const model = { bones: [{ parent: -1, matrix: Same }] }, channels = Array(9).fill(null), almost = Math.PI - 0.04;
+  channels[3] = { times: [0, 1], values: [almost, -almost] };            // Its turn round x.
+  const motion = { frames: 2, bones: [channels] }, at = frame => [...pose(model, motion, frame).places[0]];
+  at(0.5).forEach((value, k) => assert.ok(Math.abs(value - placed([0, 0, 0], [Math.PI, 0, 0], [1, 1, 1])[k]) < 0.002));
+  at(1).forEach((value, k) => assert.ok(Math.abs(value - placed([0, 0, 0], [-almost, 0, 0], [1, 1, 1])[k]) < 1e-6));
+});
+
+test("a bone that grows does not make those that hang from it grow", () => {
+  const at = (x, y) => Float32Array.from(Same, (value, k) => k === 12 ? x : k === 13 ? y : value);
+  const model = { bones: [{ parent: -1, matrix: Same }, { parent: 0, matrix: at(0, 1) }, { parent: 1, matrix: at(0, 1) }] };
+  const channels = Array(9).fill(null);
+  channels[7] = { times: [0], values: [3] };                             // Its height.
+  const { places } = pose(model, { frames: 1, bones: [channels, null, null] }, 0);
+  assert.deepEqual(places.map(place => [place[5], place[13]]), [[3, 0], [1, 3], [1, 4]]);
 });

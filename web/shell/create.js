@@ -32,7 +32,7 @@ export async function newScript() {
 
 export async function newScene() {
   const { enemies, arenaBosses, storyBosses } = store.tables;
-  const names = [store.mod.bosses, storyBosses, arenaBosses, enemies].flatMap(Object.keys);
+  const names = [store.mod.bosses, storyBosses, arenaBosses, store.mod.enemies, enemies].flatMap(Object.keys);
   const who = await askWhich(t("newScene"), t("newSceneHelp"), names.filter(name => !roomOf(fighter(name))));
   if (who) await make("scene", who);
 }

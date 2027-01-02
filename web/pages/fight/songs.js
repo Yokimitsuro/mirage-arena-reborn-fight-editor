@@ -1,25 +1,60 @@
-// The songs of a fight: the one of its map, the one of a boss, or any by its number.
+// The songs of a fight: each is the one of its map or of its boss, one of the game's or one of the author's.
+import { hear, isHeard, silence, songOf, songsOfBosses, songsOwn } from "../../core/songs.js";
 import { store } from "../../core/store.js";
-import { plain } from "../../formats/text.js";
-import { asOptions, field, h, numeric, select } from "../../ui/elements.js";
+import { setWord } from "../../formats/fight.js";
+import { tell } from "../../ui/dialogs.js";
+import { asOptions, button, field, h, select } from "../../ui/elements.js";
+import { chooseSong } from "../../ui/take.js";
 import { t } from "../../words/words.js";
 
 export function songs(fight, text) {
+  const set = key => value => fight.change(text => setWord(text, key, value));
   return [
-    song(fight, text, "music", { label: t("music"), help: t("musicHelp"), usual: [["", t("musicOfMap")]] }),
-    song(fight, text, "boss music", {
-      label: t("bossMusic"), help: t("bossMusicHelp"), usual: [["", t("musicOfBoss")], ["map", t("musicMapToo")]],
-    }),
+    field(t("music"), songChoice(fight, text, text.get("music"), [["", t("musicOfMap")]], set("music")), t("musicHelp")),
+    field(t("bossMusic"), songChoice(fight, text, text.get("boss music"),
+      [["", t("musicOfBoss")], ["map", t("musicMapToo")]], set("boss music")), t("bossMusicHelp")),
   ];
 }
 
-function song(fight, text, key, { label, help, usual }) {
-  const { songs: known, limits, arenaBosses, storyBosses } = store.tables, value = text.get(key);
-  const whose = known.find(one => plain(one) === plain(value) || arenaBosses[one] === value || storyBosses[one] === value);
-  const byNumber = Boolean(value) && value !== "map" && !whose;
-  const options = { [t("usual")]: [...usual, ["number", t("musicNumber")]], [t("musicOf")]: asOptions(known) };
-  const choose = fight.again(now => fight.set(key, now === "number" ? "1" : now));
-  return field(label, h("div.with",
-    select(whose ?? (byNumber ? "number" : value), options, choose),
-    byNumber ? numeric(value, now => fight.set(key, String(now), key), { min: 1, max: limits.song, step: 1 }) : null), help);
+// The controls to choose one. usual: [[value, text]] of what there is without one. set(value)
+export function songChoice(fight, text, value, usual, set) {
+  const { songs: known } = store.tables, isUsual = usual.some(([one]) => one === value), song = isUsual ? null : songOf(text, value);
+  const options = { [t("usual")]: usual, [t("songsOwn")]: songsOwn(text) };
+  for (const [where, titles] of Object.entries(known)) options[t(`songs_${where}`)] = asOptions(Object.keys(titles));
+  options[t("musicOf")] = asOptions(songsOfBosses());
+  // One that the game does not know by a title: another mod's, by its number, or a mistake.
+  if (!isUsual && !song) options[t("usual")] = [...usual, [value, /^\d+$/.test(value) ? t("songNumber", { number: value }) : value]];
+  const change = now => {
+    silence();
+    set(now);
+    fight.render();
+  };
+  const bring = async () => {
+    const file = await chooseSong();
+    if (file) change(file);
+  };
+  return h("div.with.song",
+    select(song?.value ?? value, options, change), song ? listen(song.sound) : null,
+    button(`+ ${t("songOwn")}`, bring, { kind: "soft", title: t("songOwnHelp") }));
+}
+
+function listen(sound) {
+  const draw = () => {
+    const isOn = isHeard(sound);
+    made.textContent = isOn ? "■" : "▶";
+    made.title = t(isOn ? "stop" : "listen");
+  };
+  const press = async () => {
+    if (isHeard(sound)) return silence();
+    const heard = hear(sound, draw);
+    draw();
+    try {
+      await heard;
+    } catch {
+      tell(t("songNotHeard"), "bad");
+    }
+  };
+  const made = button("", press);
+  draw();
+  return made;
 }

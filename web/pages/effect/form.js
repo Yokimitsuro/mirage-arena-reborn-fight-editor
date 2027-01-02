@@ -3,7 +3,7 @@ import { store } from "../../core/store.js";
 import { NOT_FLAT, USUAL, WAYS, amount, between, changes, colors, fades, goes, sheet, span, turns } from "../../formats/effect.js";
 import { number } from "../../formats/text.js";
 import { asOptions, button, check, field, fields, h, input, numeric, section, select } from "../../ui/elements.js";
-import { choosePicture } from "../../ui/pictures.js";
+import { choosePicture } from "../../ui/take.js";
 import { t } from "../../words/words.js";
 import { fromHex, hex } from "./color.js";
 

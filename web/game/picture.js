@@ -31,6 +31,21 @@ export function readPicture(bytes, given = {}) {
   return { width, height, colors: many, pixels };
 }
 
+// As the game has it in the card, where each side is a power of two: the corners of a model count with
+// that size, so a face whose eyes are 96 dots wide would lose one of them. What is over repeats its edge.
+export function filled(picture) {
+  const { width, height, pixels } = picture, wide = powerOfTwo(width), high = powerOfTwo(height);
+  if (wide === width && high === height) return picture;
+  const from = new Uint32Array(pixels.buffer, pixels.byteOffset, width * height), to = new Uint32Array(wide * high);
+  for (let y = 0; y < high; y++) {
+    const row = Math.min(y, height - 1) * width;
+    to.set(from.subarray(row, row + width), y * wide);
+    to.fill(from[row + width - 1], y * wide + width, (y + 1) * wide);
+  }
+  return { ...picture, width: wide, height: high, pixels: new Uint8ClampedArray(to.buffer) };
+}
+const powerOfTwo = size => 2 ** Math.ceil(Math.log2(size));
+
 // Of 256 colors, the second and the third row of each four are the other way round.
 const turned = dot => dot & ~0x18 | (dot & 8) << 1 | (dot & 16) >> 1;
 

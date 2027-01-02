@@ -26,6 +26,29 @@ export function placed(at, [x, y, z], [sx, sy, sz]) {
     ...at, 1);
 }
 
+// Turned as both say it, x, then y, then z, or between them, by the short way.
+export function turned(at, from, to, share) {
+  const one = quaternion(from);
+  let other = quaternion(to), alike = one.reduce((sum, value, k) => sum + value * other[k], 0);
+  if (alike < 0) [other, alike] = [other.map(value => -value), -alike];
+  const angle = Math.acos(Math.min(1, alike)), part = far => angle < 1e-3 ? far : Math.sin(far * angle) / Math.sin(angle);
+  const [x, y, z, w] = one.map((value, k) => value * part(1 - share) + other[k] * part(share));
+  return Float32Array.of(
+    1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0,
+    2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0,
+    2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0,
+    ...at, 1);
+}
+
+function quaternion(angles) {
+  const [a, c, e] = angles.map(angle => Math.cos(angle / 2)), [b, d, f] = angles.map(angle => Math.sin(angle / 2));
+  return [b * c * e - a * d * f, a * d * e + b * c * f, a * c * f - b * d * e, a * c * e + b * d * f];
+}
+
+export function sized(m, sizes) {          // Larger or smaller each of its own ways.
+  return m.map((value, k) => k < 12 ? value * (sizes[k >> 2] ?? 1) : value);
+}
+
 export function apply(m, [x, y, z]) {
   return [0, 1, 2].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]);
 }

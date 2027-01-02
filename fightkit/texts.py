@@ -8,6 +8,7 @@ from gamefiles import Wrong
 NAME_LANGUAGES = ("ja", "en", "fr", "it", "de", "es")
 # The letters of the game's texts besides ASCII and the Japanese ones, and what is written as another.
 LETTERS = set("ÀÁÂÄÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖŒÙÚÛÜßàáâäæçèéêëìíîïñòóôõöùúûüœ¿¡‚„—«»" "‘’“”–…")
+KINDS = ("boss", "enemy", "map")      # What has a name of the mod's and files with a code.
 NOT_NAMES = ("boss music", pictures.FACE, pictures.PLACE)   # They start as the lines that name somebody.
 
 
@@ -27,7 +28,7 @@ def key_and_value(line):
 def named(key):
     """("boss", "dark eraqus") of a line that gives a name to files of the mod's."""
     kind, _, name = (key or "").partition(" ")
-    return (kind, name) if kind in ("boss", "map") and name and key not in NOT_NAMES else (None, None)
+    return (kind, name) if kind in KINDS and name and key not in NOT_NAMES else (None, None)
 
 
 # ---- names

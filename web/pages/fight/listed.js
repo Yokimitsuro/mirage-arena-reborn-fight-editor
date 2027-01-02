@@ -1,11 +1,11 @@
 // A fight as the list of missions shows it: its name, in each language, and its two pictures.
 import { pictureAddress } from "../../core/pictures.js";
-import { fighter, isBoss, mapNamed, mapPictured } from "../../core/names.js";
+import { fighter, isBoss, isOwn, mapNamed, mapPictured } from "../../core/names.js";
 import { store } from "../../core/store.js";
 import { everybodyIn, roundsOf } from "../../formats/fight.js";
 import { plain } from "../../formats/text.js";
 import { asOptions, button, field, h, input, select } from "../../ui/elements.js";
-import { choosePicture } from "../../ui/pictures.js";
+import { choosePicture } from "../../ui/take.js";
 import { face, place } from "../../view/thumbs.js";
 import { t } from "../../words/words.js";
 import { fighterOf, lineAbout } from "./fighters.js";
@@ -58,7 +58,7 @@ function names(fight, text, title) {
 // Who it shows by itself: who comes in with a scene or, else, the last boss, or the last enemy.
 // The game has no picture of the author's own ones.
 function usualFace(text) {
-  const there = roundsOf(text).reverse().flatMap(everybodyIn).map(fighterOf).filter(who => who && who.kind !== "own");
+  const there = roundsOf(text).reverse().flatMap(everybodyIn).map(fighterOf).filter(who => who && !isOwn(who));
   const comesIn = there.find(who => lineAbout(text, "scene", who));
   return (comesIn && isBoss(comesIn) ? comesIn : there.find(isBoss)) ?? there[0] ?? FIRST_FACE;
 }
@@ -84,14 +84,14 @@ async function put(element, name, ofTheGame) {
 // ---- choosing its pictures
 
 function pictures(fight, text) {
-  const { maps, rooms, enemies, arenaBosses, storyBosses, otherFaces } = store.tables;
+  const { maps, rooms, storyRooms, enemies, arenaBosses, storyBosses, otherFaces } = store.tables;
   const faces = Object.keys({ ...enemies, ...arenaBosses, ...storyBosses, ...otherFaces });
   const everybody = roundsOf(text).flatMap(everybodyIn);
   const lacksPlace = !text.get("map picture") && mapNamed(text.get("map"))?.own;
-  const lacksFace = !text.get("boss picture") && everybody.some(one => fighterOf(one)?.kind === "own");
+  const lacksFace = !text.get("boss picture") && everybody.some(one => isOwn(fighterOf(one)));
   return [
     choice(fight, text, "boss picture", faces, t("bossPicture"), t("bossPictureHelp")),
-    choice(fight, text, "map picture", Object.keys({ ...maps, ...rooms }), t("mapPicture"), t("mapPictureHelp")),
+    choice(fight, text, "map picture", Object.keys({ ...maps, ...rooms, ...storyRooms }), t("mapPicture"), t("mapPictureHelp")),
     lacksPlace || lacksFace ? h("p.quiet", t("ownWithoutPicture")) : null,
   ];
 }

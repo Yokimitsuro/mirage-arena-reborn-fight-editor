@@ -11,12 +11,25 @@ the bosses of the game, the story's too, it needs nothing else: no files of the 
     script Master Eraqus: my_eraqus.lua      (how he fights, in your words: see Library.lua)
 
 The boss of the last round comes as in the game's own fights: with the scene that presents him
-and with his song. If you want something else, say it in the text:
+and with his song. Those of the story, as they do there. If you want something else, say it in
+the text:
 
-    music: Master Eraqus                     one song for the whole fight, or its number
+    music: Vim and Vigor                     one song of the game for the whole fight
     boss music: The Unknown                  only in the rounds with a boss ("map": the map's)
+    music: night.ogg                         or a song of yours, a file beside the text
     scene: no                                he is there from the start
     scene Flood: my_flood.scene              a scene of yours, with its cameras, for anybody
+
+A round can have a place and a song of its own, under its line. The next one is back in the map
+of the fight, unless it says another thing:
+
+    round: Flood x4, Bruiser x2
+    round map: Summit
+    round music: Black Powder
+
+A song of yours is an Ogg Vorbis file, stereo. Another kind (.wav, .mp3, .flac) is turned into
+one if ffmpeg is installed. It goes back to its start when it ends, or to where its LOOPSTART
+and LOOPLENGTH say. "song Night Battle: night.ogg" gives it a name to use in the other lines.
 
 Who can play it, and how the list of missions shows it:
 
@@ -35,16 +48,18 @@ What the game has not got, seen: effects made of pictures of yours, for any boss
 A script starts them (me:own_effect, and the look of me:shoot and me:blast), or a scene of
 yours ("60 spawn dark_flame 0 1 0").
 
-    python fightkit.py list                  what enemies, bosses, moves and maps there are
-    python fightkit.py scene <mod> Flood     a scene to start from, with all it can say in it
+    python fightkit.py list                  what enemies, bosses, moves, maps and songs there are
+    python fightkit.py scene <mod> Flood     a scene to start from, with all it can say in it; of
+                                             a boss of the story, the one he has there
     python fightkit.py effect <mod> ring     an effect to start from, and all it can say too
     python fightkit.py finish <mod>          checks your fights and writes the mod's list
 
-Two more, for what the game has not got: a boss with other looks, or the Arena in another
-place. They copy the game's files under new names, for you to change, so they need them:
+Three more, for what the game has not got: a boss or an enemy with other looks, or the Arena in
+another place. They copy the game's files under new names, for you to change, so they need them:
 
     python fightkit.py setup --data <bbs> --game <Image/dt>            once
     python fightkit.py boss <mod> "Dark Eraqus" --like "Master Eraqus"
+    python fightkit.py enemy <mod> "Dark Bruiser" --like Bruiser
     python fightkit.py map  <mod> "Old Ruins" --like "Skull Rock"
     python fightkit.py map  <mod> "Old Ruins" --like dp16 --center -25 0 -5 --radius 9
 
@@ -73,7 +88,7 @@ import pathlib
 import sys
 
 import arena
-from bosses import new_boss
+from bosses import new_boss, new_enemy
 from finish import finish
 from gamefiles import Game, Wrong, need
 from library import moves_of
@@ -99,10 +114,13 @@ def show_names():
                 print(f"      {title + ':':<8} {', '.join(moves[kind])}")
     print()
     row("Maps", arena.MAPS)
-    bosses = {code: name for name, code in arena.ARENA_BOSSES.items()}
-    row("Maps with the fight of their boss only",
-        [f"{name} ({bosses[code]})" for name, number in arena.ROOMS.items()
-         for code, room in arena.ROOM_OF.items() if room == number])
+    bosses = {code: name for name, code in arena.everybody().items()}
+    for title, rooms in (("Maps of the story, and who fights only there", arena.STORY_ROOMS),
+                         ("Maps with the fight of their boss only", arena.ROOMS)):
+        row(title, [f"{name} ({bosses[code]})" for name, number in rooms.items()
+                    for code, room in arena.ROOM_OF.items() if room == number])
+    for where, songs in arena.SONGS.items():
+        row(f"Songs: {where.lower()}", songs)
 
 
 # ---- the command line
@@ -133,6 +151,14 @@ def commands():
     boss.add_argument("--script", help="its Lua script, instead of the one that is copied")
     boss.add_argument("--entrance", action="store_true", help="with the scene that presents him, from the other mod's")
     boss.add_argument("--plate", action="store_true", help="and with the plate of his name, as it is there")
+
+    enemy = command("enemy", "an enemy of the game with a name of its own, to change it as you like", game=True)
+    enemy.add_argument("name", help='what your fights call it: "Dark Bruiser"')
+    enemy.add_argument("--like", required=True, help="Bruiser, Shadow... all but " + ", ".join(arena.NOT_COPIED))
+    enemy.add_argument("--code", help="the name of its files, like m61ex00 (a free one)")
+    enemy.add_argument("--from", dest="from_mod", metavar="ASSETS",
+                       help="another mod's assets, to copy an enemy that it has; --like is then m61ex00 or so")
+    enemy.add_argument("--script", help="its Lua script, instead of the one that is copied")
 
     place = command("map", "a map of the game with a name of its own", game=True)
     place.add_argument("name", help='what your fights call it: "Old Ruins"')
@@ -174,6 +200,8 @@ def do(given):
         SETTINGS.write_text(json.dumps({"data": given.data, "game": given.game}, indent=2), encoding="utf-8")
     elif given.command == "boss":
         new_boss(mod, given.name, given.like, game_files(given), given.code, given.script, given.entrance, given.plate)
+    elif given.command == "enemy":
+        new_enemy(mod, given.name, given.like, game_files(given), given.code, given.script)
     elif given.command == "map":
         new_map(mod, given.name, given.like, game_files(given), given.center, given.radius, given.height, given.number)
     elif given.command == "scene":

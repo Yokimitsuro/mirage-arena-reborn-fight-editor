@@ -6,7 +6,8 @@ import re
 import threading
 
 import arena
-from bosses import new_boss
+import songs
+from bosses import new_boss, new_enemy
 from gamefiles import Wrong, need
 from library import first_script
 from maps import new_map
@@ -19,7 +20,8 @@ from .tables import moves_of_script
 
 TEXTS = (".txt", ".scene", ".effect", ".walls", ".lua")
 PICTURE = ".png"
-NAME = re.compile(r"[^\\/:*?\"<>|\x00-\x1f]{1,50}\.(?:txt|scene|effect|walls|lua|png)$", re.I)
+ENDINGS = "|".join(ending[1:] for ending in (*TEXTS, PICTURE, *songs.ENDINGS))
+NAME = re.compile(r"[^\\/:*?\"<>|\x00-\x1f]{1,50}\.(?:" + ENDINGS + ")$", re.I)
 PNG = b"\x89PNG\r\n\x1a\n"
 LARGEST_PICTURE = 32 << 20
 REMOVED = "removed"          # Where what is taken away goes: nothing is deleted here.
@@ -63,7 +65,7 @@ class Project:
 
     def contents(self):
         """All that the page needs of it."""
-        texts, pictures, odd = {}, {}, []
+        texts, pictures, heard, odd = {}, {}, {}, []
         for path in self.files():
             if path.suffix.lower() in TEXTS:
                 try:
@@ -72,9 +74,12 @@ class Project:
                     odd.append(path.name)
             elif path.suffix.lower() == PICTURE:
                 pictures[path.name] = path.stat().st_mtime_ns
+            elif path.suffix.lower() in songs.ENDINGS:
+                heard[path.name] = path.stat().st_mtime_ns
         mod = self.mod
-        return {"folder": str(self.folder), "head": self.head(), "texts": texts, "pictures": pictures, "odd": odd,
-                "bosses": self.called("boss", mod.bosses), "maps": self.called("map", mod.maps),
+        return {"folder": str(self.folder), "head": self.head(), "texts": texts, "pictures": pictures, "songs": heard, "odd": odd,
+                "bosses": self.called("boss", mod.bosses), "enemies": self.called("enemy", mod.enemies),
+                "maps": self.called("map", mod.maps),
                 "moves": {code: self.moves(code) for code in mod.bosses.values()}}
 
     def moves(self, code):
@@ -108,6 +113,13 @@ class Project:
         path = self.path(name)
         need(path.suffix.lower() == PICTURE and data[:len(PNG)] == PNG, f"{name} is not a PNG")
         need(len(data) <= LARGEST_PICTURE, f"{name} is too large")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def save_song(self, name, data):
+        path = self.path(name)
+        need(path.suffix.lower() in songs.ENDINGS, f"{name} is not a song")
+        songs.converted(data, name)      # Wrong, if it cannot be made one of the game's.
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
 
@@ -163,14 +175,17 @@ class Project:
         """source: the assets of another mod, with his scene and his plate."""
         told(new_boss, self.mod, name, like, game.of_the_kit(source), None, None, bool(source), bool(source))
 
+    def new_enemy(self, name, like, game, source=None):
+        told(new_enemy, self.mod, name, like, game.of_the_kit(source))
+
     def new_map(self, name, like, game, center=None, radius=9.0, height=0.0):
         told(new_map, self.mod, name, like, game.of_the_kit(), center, radius, height)
 
     def new(self, kind, name, game, **more):
         makers = {"scene": self.new_scene, "effect": self.new_effect, "script": self.new_script,
-                  "walls": self.new_walls, "boss": self.new_boss, "map": self.new_map}
+                  "walls": self.new_walls, "boss": self.new_boss, "enemy": self.new_enemy, "map": self.new_map}
         if kind not in makers:
             raise Wrong(f"there is nothing called {kind}")
-        if kind in ("walls", "boss", "map"):
+        if kind in ("walls", "boss", "enemy", "map"):
             more["game"] = game
         return makers[kind](name, **more)

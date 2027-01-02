@@ -42,6 +42,9 @@
 .steps { display: flex; align-items: center; gap: 4px; }
 .steps b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 .steps .button { min-height: 24px; width: 24px; padding: 0; }
+.advice { color: var(--main); font-size: 13.5px; }
+.round > .columns { border-top: 1px solid var(--edge); padding-top: 10px; }
+.song > select { flex: 1 1 170px; }
 .filerow { display: grid; grid-template-columns: 42px minmax(90px, 1fr) minmax(120px, 2fr) auto; align-items: center; gap: 10px; }
 .filerow .thumb { width: 42px; }
 .who .thumb { width: 72px; }

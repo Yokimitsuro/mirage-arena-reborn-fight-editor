@@ -1,13 +1,14 @@
 // A fight: what the list shows of it, where it is, its rounds and what goes with them.
 import { documentOf } from "../../core/document.js";
 import { mapNamed, mapsOwn, roomOf } from "../../core/names.js";
+import { silence } from "../../core/songs.js";
 import { store } from "../../core/store.js";
-import { removeLines, setWord } from "../../formats/fight.js";
-import { readRound } from "../../formats/text.js";
+import { everybodyIn, removeRounds, setWord } from "../../formats/fight.js";
 import { go } from "../../shell/navigation.js";
 import { button, field, fields, fill, h, section } from "../../ui/elements.js";
 import { place } from "../../view/thumbs.js";
 import { t } from "../../words/words.js";
+import { putAtHome } from "./at-home.js";
 import { fighterOf, inRoom } from "./fighters.js";
 import { goesWith } from "./goes-with.js";
 import { asListed } from "./listed.js";
@@ -45,7 +46,7 @@ export function fightEditor(name) {
     root.scrollTop = top;
   }
   render();
-  return { element: root, again: render };
+  return { element: root, end: silence };
 }
 
 function stars(fight, text) {
@@ -80,9 +81,9 @@ function maps(fight, text) {
   const now = mapNamed(text.get("map")), room = inRoom(text);
   // The boss of the room that it leaves stays there.
   const change = fight.again(name => fight.change(text => {
-    const isOfRoom = one => roomOf(fighterOf(one));
-    removeLines(text, line => line.key === "round" && readRound(line.value).flat().some(isOfRoom));
+    removeRounds(text, round => everybodyIn(round).some(one => roomOf(fighterOf(one))));
     setWord(text, "map", name);
+    putAtHome(text);
   }));
   const card = own => ([name, code]) => {
     const number = Number(code), chosen = now?.number === number;
@@ -94,5 +95,7 @@ function maps(fight, text) {
   return [
     room ? h("p.quiet", t("isRoom")) : null,
     h("div.cards.maps", Object.entries(ofTheGame).map(card(false)), mapsOwn().map(card(true)), newOne),
+    h("h3", t("storyRooms")), h("p.quiet", t("storyRoomsHelp")),
+    h("div.cards.maps", Object.entries(store.tables.storyRooms).map(card(false))),
   ];
 }

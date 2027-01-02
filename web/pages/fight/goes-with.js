@@ -1,16 +1,17 @@
 // What goes with the rounds of a fight: how each one fights, how they come in, and what is seen.
-import { fighter, isBoss, takesScript } from "../../core/names.js";
+import { fighter, isBoss, isPresented, takesScript } from "../../core/names.js";
 import { effectsOwn, filesOf } from "../../core/files.js";
 import { server } from "../../core/server.js";
 import { store } from "../../core/store.js";
-import { effectsOf, roundsOf, setFileOf } from "../../formats/fight.js";
+import { effectsOf, setFileOf } from "../../formats/fight.js";
 import { newEffect } from "../../shell/create.js";
 import { go } from "../../shell/navigation.js";
 import { tell } from "../../ui/dialogs.js";
 import { asOptions, button, check, field, fields, h, section, select } from "../../ui/elements.js";
 import { figure } from "../../view/thumbs.js";
 import { t } from "../../words/words.js";
-import { fighterOf, fightersIn, inRoom, lineAbout } from "./fighters.js";
+import { bossWithoutScene } from "./advice.js";
+import { fightersIn, inRoom, lineAbout, startLast } from "./fighters.js";
 
 export function goesWith(fight, text) {
   return [
@@ -30,13 +31,14 @@ function howTheyFight(fight, text) {
 // A scene is for somebody of the last round, and there is only one.
 function howTheyComeIn(fight, text) {
   if (inRoom(text)) return section(t("howTheyComeIn"), h("p.quiet", t("roomScene")));
-  const last = (roundsOf(text).pop()?.groups[0] ?? []).map(fighterOf).filter(Boolean);
+  const last = startLast(text), lacking = bossWithoutScene(text);
   const staged = fightersIn(text).filter(who => last.some(one => one.code === who.code));
   if (!staged.length) return null;
   const withScene = staged.find(who => lineAbout(text, "scene", who));
   const canGoWithout = !withScene && staged.some(isBoss);
   return section(t("howTheyComeIn"), h("p.quiet", t("howTheyComeInHelp")),
-    (withScene ? [withScene] : staged).map(who => fileRow(fight, text, "scene", who, isBoss(who) ? t("hisScene") : t("noScene"))),
+    lacking ? h("p.advice", t("bossWithoutScene", { boss: lacking.name })) : null,
+    (withScene ? [withScene] : staged).map(who => fileRow(fight, text, "scene", who, isPresented(who) ? t("hisScene") : t("noScene"))),
     canGoWithout
       ? check(t("withoutScene"), text.get("scene") === "no", fight.again(yes => fight.set("scene", yes ? "no" : "")))
       : null);

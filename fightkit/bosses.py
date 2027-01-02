@@ -1,4 +1,4 @@
-"""A boss with a name of his own: a copy of one of the game's, or of another mod's, under new files."""
+"""A boss or an enemy with a name of its own: a copy of one of the game's, or of another mod's, under new files."""
 import pathlib
 import re
 
@@ -7,7 +7,7 @@ import gamefiles as files
 import scenes
 from gamefiles import Wrong, need
 from library import first_script
-from mod import PREFIX, TAKEN, free_number, need_name, own_boss
+from mod import PREFIX, TAKEN, TAKEN_ENEMIES, archive_of, free_number, need_name, own, own_boss
 from texts import file_name, lookup, plain
 
 # The scene that presents a boss and the plate with his name, by the number of the boss.
@@ -47,6 +47,29 @@ def new_boss(mod, name, like, game, code=None, script=None, entrance=False, plat
           + (f"\n   scene {name}: {shown.name}" if entrance else ""))
 
 
+def new_enemy(mod, name, like, game, code=None, script=None):
+    """The same for a normal enemy. In the Arena they are not as strong as in the story: the copy is as there."""
+    need_name("enemy", name)
+    source = lookup(arena.COPIED_ENEMIES).get(plain(like)) or (like.lower() if game.mod else None)
+    need(source, f'"{like}": the ones that can be copied are {", ".join(arena.COPIED_ENEMIES)}')
+    need(plain(name) not in lookup(arena.everybody()), f'the game has "{name}" already: it needs another name')
+    need(plain(name) not in mod.bosses, f'there is a boss of yours called "{name}": it needs another name')
+    used = TAKEN_ENEMIES | {int(other[1:3]) for other in mod.enemies.values()}
+    code = code or mod.enemies.get(plain(name)) or f"m{free_number(name, range(1, 100), used):02d}ex00"
+    need(own(code) == "enemy" and code[PREFIX:] == source[PREFIX:],
+         f"{code}: it is m, two digits, ex and {source[PREFIX:]}. Free: "
+         + ", ".join(f"m{n:02d}" for n in range(1, 100) if n not in TAKEN_ENEMIES))
+    copy = Copy(mod, game, source, code)
+    copy.write_all(False)
+    need(copy.script, f"{like} has no script of its own")
+    copy.write_script(script)
+    known = {copied: enemy for enemy, copied in arena.COPIED_ENEMIES.items()}.get(source)
+    if known in arena.FLYING:
+        mod.fliers.add(code)
+    mod.add("enemy", name, code)
+    print(f"\nIn a fight:\n   round: {name} x3" + (f"\n   boss picture: {known}    (or a PNG of yours)" if known else ""))
+
+
 def free_code(mod, name, like):
     used = TAKEN | SCENE_NUMBERS | {int(code[1:3]) for code in mod.bosses.values()}
     return f"b{free_number(name, range(1, 100), used):02d}{like[3:]}"
@@ -76,9 +99,11 @@ class Copy:
     def __init__(self, mod, game, source, code):
         self.mod, self.game, self.source, self.code = mod, game, source, code
         self.old, self.new = source[:PREFIX], code[:PREFIX]
+        # The script of an enemy says too who it is in the Arena. That one is the game's.
+        self.renames = [(self.old, self.new)] + ([(f"{source[:3]}vs", f"{code[:3]}vs")] if source[0] == "m" else [])
         self.scene = None                # The one that presents him, if he brings it.
         self.script = self.shared_in = None
-        self.pending = [f"arc/boss/{source}.arc"]
+        self.pending = [archive_of(code).replace(code, source)]
 
     def write_all(self, plate):
         main, done = self.pending[0], set()
@@ -88,7 +113,9 @@ class Copy:
                 continue
             done.add(path)
             data, textures = self.game.read_with_textures(path)
-            if path == main and self.game.mod:
+            if self.source[0] == "m":
+                data, textures = self.as_in_the_arena(path, data, textures)
+            elif path == main and self.game.mod:
                 data, textures = self.presented(path, data, textures, plate)
             self.write(path, data, textures)
         for folder in files.LANGUAGES if plate else ():
@@ -99,7 +126,21 @@ class Copy:
         self.mod.write(f"lua/{self.code}.lub", files.pad_script(data))
 
     def renamed(self, data):
-        return data.replace(self.old.encode(), self.new.encode())
+        for old, new in self.renames:
+            data = data.replace(old.encode(), new.encode())
+        return data
+
+    def as_in_the_arena(self, path, data, textures):
+        """An enemy's archive with what each of its pieces can do and leaves behind in the Arena (.epd), and not in the
+        story: m03vs00.epd for m03ex00.epd."""
+        there = f"arc/enemy/{self.source[:3]}vs00.arc"
+        if not self.game.find(there):
+            return data, textures
+        strengths = {entry.name.replace("vs", "ex"): entry.data for entry in files.read_archive(self.game.read(there), there)
+                     if entry.name.endswith(".epd")}
+        more = [files.Entry(entry.name, strengths[entry.name]) for entry in files.read_archive(data, path)
+                if entry.name in strengths]
+        return files.change_entries(data, path, textures, lambda entry: entry.name in strengths, more)
 
     def write(self, path, data, textures):
         data = self.renamed(files.rename_entries(data, path, self.new_name))

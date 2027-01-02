@@ -1,4 +1,4 @@
-// A boss of the mod's own, as he is: where he fights, how, and all that he can do.
+// A boss or an enemy of the mod's own, as they are: where they fight, how, and all that they can do.
 import { filesOf, stemOf } from "../../core/files.js";
 import { movesOf } from "../../core/names.js";
 import { server } from "../../core/server.js";
@@ -10,8 +10,13 @@ import { figure } from "../../view/thumbs.js";
 import { t } from "../../words/words.js";
 import { motionViewer } from "../motions.js";
 
-export function ownBoss(name) {
-  const code = store.mod.bosses[name], { attacks } = movesOf(code), fights = fightsOf(name, code), script = scriptOf(name);
+export const ownBoss = name => ownFighter("boss", name, store.mod.bosses[name]);
+export const ownEnemy = name => ownFighter("enemy", name, store.mod.enemies[name]);
+
+// folder: where his files are.
+function ownFighter(folder, name, code) {
+  const isBoss = folder === "boss";
+  const { attacks } = movesOf(code), fights = fightsOf(name, code), script = scriptOf(name);
   const copy = one => navigator.clipboard?.writeText(`"${one}"`);
   const viewer = store.start.hasGame ? motionViewer({ name, code }, copy) : null;
   const write = () => doing(async () => {
@@ -22,12 +27,14 @@ export function ownBoss(name) {
   return {
     element: h("div.editor.split",
       h("div.column.whole", h("h1", name), viewer?.pieces ?? null),
-      h("div.panel", section(t("ownBoss"),
+      h("div.panel", section(t(isBoss ? "ownBoss" : "ownEnemy"),
         h("div.row.who", figure({ name, code }), h("div", h("b", name), h("p.quiet", code))),
-        h("p", fights.length ? `${t("usedBy")} ${fights.map(stemOf).join(", ")}` : t("bossNotUsed")),
+        h("p", fights.length ? `${t("usedBy")} ${fights.map(stemOf).join(", ")}` : t(isBoss ? "bossNotUsed" : "enemyNotUsed")),
         attacks.length ? h("p.quiet", `${t("attacks")}: ${attacks.join(", ")}`) : null,
-        h("div.row.wrap", script ? button(t("howHeFights"), () => go(script)) : button(t("writeScript"), write)),
-        h("p.quiet", t("ownBossFiles", { code }))))),
+        isBoss
+          ? h("div.row.wrap", script ? button(t("howHeFights"), () => go(script)) : button(t("writeScript"), write))
+          : h("p.quiet", t("enemyScript", { code })),
+        h("p.quiet", t("ownBossFiles", { folder, code }))))),
     end: () => viewer?.end(),
   };
 }

@@ -2,6 +2,7 @@
 import arena
 import effects
 import scenes
+import story
 import walls
 from gamefiles import need
 from mod import own_boss
@@ -9,15 +10,16 @@ from texts import file_name, lookup, plain
 
 
 def new_scene(mod, name):
-    """A scene to start from, for an enemy of the game's or a boss of the mod's."""
-    code = {**lookup(arena.everybody()), **mod.bosses}.get(plain(name))
+    """A scene to start from, for an enemy of the game's or of the mod's: the story's, if it has one."""
+    code = {**lookup(arena.everybody()), **mod.fighters}.get(plain(name))
     need(code, f'there is no enemy "{name}"')
-    need(code not in arena.ROOM_OF, f"{name} has a scene of his own in his room")
+    need(arena.ROOM_OF.get(code) not in arena.ROOMS.values(), f"{name} has a scene of his own in his room")
     path = mod.fights / file_name(name, ".scene")
     need(not path.exists(), f"{path} is there already")
     acts = own_boss(code) or code in arena.STORY_BOSSES.values()
+    start = f"\n{story.SCENES[code]}" if code in story.SCENES else scenes.EXAMPLE
     mod.write(f"fights/{path.name}", (scenes.OWN_HELP.format(name=name, acts=scenes.ACTS if acts else "")
-                                      + scenes.EXAMPLE).encode())
+                                      + start).encode())
     print(f"\nIn a fight that has {name} in its last round:\n   scene {name}: {path.name}")
 
 
@@ -37,7 +39,7 @@ def new_walls(mod, name, effect, find):
     """The walls of a map, for the ones that somebody runs into to show an effect."""
     number = {**lookup(arena.every_map()), **mod.maps}.get(plain(name))
     need(number, f'there is no map "{name}"')
-    path, own = f"arc/map/vs{number:02d}.arc", mod.fights / file_name(name, ".walls")
+    path, own = f"arc/map/{arena.map_file(number)}.arc", mod.fights / file_name(name, ".walls")
     need(not own.exists(), f"{own} is there already")
     data = (mod.assets / path).read_bytes() if (mod.assets / path).is_file() else find().read(path)
     found = walls.of_map(data, path)

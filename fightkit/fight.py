@@ -7,15 +7,17 @@ import effects
 import gamefiles as files
 import pictures
 import scenes
+import songs
 import walls
-from arena import (MOST_EFFECTS, MOST_GROUPS, MOST_KINDS, MOST_LETTERS, MOST_NAME, MOST_OWN_BOSSES, MOST_ROUNDS,
-                   MOST_SCRIPT, MOST_TOGETHER)
+from arena import (MOST_EFFECTS, MOST_GROUPS, MOST_KINDS, MOST_LETTERS, MOST_NAME, MOST_OWN_FIGHTERS, MOST_OWN_SONGS,
+                   MOST_ROUNDS, MOST_SCRIPT, MOST_TOGETHER)
 from gamefiles import Wrong, need
 from library import moves_of
-from mod import OWN_MAPS, PREFIX, Mod, own_boss
+from mod import OWN_MAPS, PREFIX, Mod, own, own_boss
 from texts import NAME_LANGUAGES, file_beside, key_and_value, letter_known, lookup, named, plain, text_of
 
-ADDED = ("files", "pictures", "effect files")   # The lines that finish writes.
+ADDED = ("files", "pictures", "effect files", "song files")   # The lines that finish writes.
+OF_A_ROUND = ("round map", "round music")                      # Those that go under the round they are of.
 NEEDED = {"name": "the name is missing", "map": "the map is missing", "level": "the enemies' level is missing",
           "round": "there are no rounds"}
 
@@ -28,13 +30,15 @@ class Fight:
         self.lines = self.text.replace("\r\n", "\n").rstrip("\n").split("\n")
         self.names = Mod(mod.folder)     # The mod's, and the ones that this text gives.
         self.used = {}                   # Those of them that it uses: {"boss dark eraqus": "b21ex00"}.
-        self.map, self.bosses = 0, []    # Of its own, the bosses.
+        self.map, self.round_maps = 0, {}    # Where it is, and the rounds that are in another place: {which: map}.
+        self.songs = {}                  # Its own, {as it is called: its file}.
         self.rounds, self.played = 0, []     # How many it says; of the right ones, the line and the groups of (whose, how many).
         self.scripts, self.scenes = [], []   # (whose, its file)
         self.effects, self.walls = [], None
         self.presents = True             # Whether the boss comes in with his scene.
         self.shown, self.drawn = set(), {}   # Which pictures it says, and those of its own: {which: file}.
         self.said, self.whose = {}, {}   # In which line each thing is.
+        self.noted = []                  # Its own bosses and enemies, as its lines name them.
         self.line = 0                    # The one that is being read.
         self.read_all()
         self.check_all(mod)
@@ -45,6 +49,17 @@ class Fight:
             action()
         except Wrong as wrong:
             raise Wrong(f"{self.path.name}" + (f", line {number}" if number else "") + f": {wrong}") from None
+
+    @property
+    def maps(self):
+        """Every map that it has, its first one and each of them once."""
+        return list(dict.fromkeys([self.map, *self.round_maps.values()]))
+
+    @property
+    def brought(self):
+        """Its own bosses and enemies, as they come."""
+        found = [kind for _, waves in self.played for wave in waves for kind, _ in wave if own(str(kind))]
+        return list(dict.fromkeys(found))
 
     @property
     def fighters(self):
@@ -59,18 +74,25 @@ class Fight:
 
     def read_all(self):
         for number, line in enumerate(self.lines, 1):
-            self.at(number, lambda: self.names.learn(*key_and_value(line)))
+            self.at(number, lambda: self.learn(*key_and_value(line)))
         self.at(0, lambda: need(len(self.path.read_bytes()) <= MOST_LETTERS, "the file is too long"))
         for number, line in enumerate(self.lines, 1):
             self.at(number, lambda: self.note(number, line))
             self.at(number, lambda: self.read(line))
+
+    def learn(self, key, value):
+        """What the text gives a name to, which any of its lines can use."""
+        self.names.learn(key, value)
+        word, _, name = (key or "").partition(" ")
+        if word == "song" and name and key not in ADDED:
+            self.own_song(name, value)
 
     def note(self, number, line):
         """Where each thing is said, and only once."""
         key, value = key_and_value(line)
         if key:
             need(value, f'nothing after "{key}:"')
-            need(key == "round" or key not in self.said, f'"{key}" is there twice')
+            need(key == "round" or key in OF_A_ROUND or key not in self.said, f'"{key}" is there twice')
             self.said[key] = self.line = number
 
     def read(self, line):
@@ -83,6 +105,8 @@ class Fight:
             self.map = self.find(value, arena.every_map(), self.names.maps, "map")
         elif key == "round":
             self.read_round(value)
+        elif key in OF_A_ROUND:
+            self.read_of_a_round(key, value)
         elif key in arena.NUMBERS:
             low, high = arena.NUMBERS[key]
             need(re.fullmatch(r"\d{1,5}", value, re.A) and low <= int(value) <= high, f"{key} goes from {low} to {high}")
@@ -108,7 +132,7 @@ class Fight:
             need(file_beside(value, ".scene"), "the scene is a file beside this one, like my_boss.scene")
             self.read_beside("scene", rest, value, self.scenes)
         else:
-            need(key in ADDED or named(key)[1], f'"{key}" means nothing here')
+            need(key in ADDED or named(key)[1] or word == "song" and rest, f'"{key}" means nothing here')
 
     def read_round(self, value):
         """"Flood x4, Bruiser then Scrapper x2": its groups, one after another."""
@@ -123,6 +147,18 @@ class Fight:
              f"at most {MOST_KINDS} different enemies in a round")
         self.played.append((self.line, waves))
 
+    def read_of_a_round(self, key, value):
+        """What the round above has of its own."""
+        need(self.rounds, f'"{key}" goes under the round that it is of')
+        need((key, self.rounds) not in self.whose, f'the round above has "{key}" twice')
+        self.whose[key, self.rounds] = self.line
+        if key == "round music":
+            self.read_song(key, value)
+            return
+        number = self.find(value, arena.every_map(), self.names.maps, "map")
+        need(number not in arena.ROOMS.values(), f'on the map "{value}" there is only the fight of its own boss')
+        self.round_maps[self.rounds] = number
+
     def enemies(self, group):
         """(whose, how many) of "Flood x4"."""
         need(group.strip(), "an enemy is missing")
@@ -132,12 +168,26 @@ class Fight:
         return self.boss(group[:times.start()] if times else group), count
 
     def read_song(self, key, value):
-        bosses = {**arena.ARENA_BOSSES, **arena.STORY_BOSSES}
-        is_number = re.fullmatch(r"\d{1,5}", value, re.A) and 1 <= int(value) <= arena.LAST_SONG
-        need(is_number or plain(value) in lookup({name: bosses[name] for name in arena.SONGS_OF})
-             or (key, value) == ("boss music", "map"),
-             f"the song is a number from 1 to {arena.LAST_SONG}, or the name of a boss: {', '.join(arena.SONGS_OF)}"
-             + ('; or "map", for the map\'s own' if key == "boss music" else ""))
+        """One of the game's by its title, its number or the boss whose it is, or one of its own."""
+        name, bosses = plain(value), {**arena.ARENA_BOSSES, **arena.STORY_BOSSES}
+        known = lookup(arena.every_song()).keys() | bosses.values() | {plain(boss) for boss in bosses}
+        if name in known or name in self.songs or value == "map" and key != "music":
+            return
+        if value.lower().endswith(songs.ENDINGS):
+            self.own_song(name, value)
+            return
+        if not re.fullmatch(r"\d{1,5}", value, re.A) or not 1 <= int(value) <= arena.LAST_SONG:
+            close = difflib.get_close_matches(name, [*map(plain, arena.every_song()), *self.songs], 1)
+            raise Wrong(f'there is no song "{value}"' + (f'; is it "{close[0]}"?' if close else
+                        "; it is one of the game's (fightkit.py list has them), the name of a boss, a file beside this one, "
+                        "like night.ogg" + (', or "map", for the map\'s own' if key != "music" else "")))
+
+    def own_song(self, name, file):
+        need(any(file_beside(file, ending) for ending in songs.ENDINGS) and "," not in file,
+             f"the song is a file beside this one, like night.ogg ({', '.join(songs.ENDINGS)})")
+        need((self.path.parent / file).is_file(), f"{file} is not beside the text")
+        need(name in self.songs or len(self.songs) < MOST_OWN_SONGS, f"at most {MOST_OWN_SONGS} songs of its own")
+        self.songs[name] = file
 
     @staticmethod
     def read_name(language, value):
@@ -176,27 +226,27 @@ class Fight:
     # ---- who it names
 
     def boss(self, name):
-        code = self.find(name, arena.everybody(), self.names.bosses, "enemy")
-        if own_boss(str(code)) and code not in self.bosses:
-            need(len(self.bosses) < MOST_OWN_BOSSES, f"at most {MOST_OWN_BOSSES} bosses of its own")
-            need(all(code[:PREFIX] != other[:PREFIX] for other in self.bosses), f"{code} starts as another one of the fight's")
-            self.bosses.append(code)
+        code = self.find(name, arena.everybody(), self.names.fighters, "enemy")
+        if own(str(code)) and code not in self.noted:
+            need(len(self.noted) < MOST_OWN_FIGHTERS, f"at most {MOST_OWN_FIGHTERS} bosses and enemies of its own")
+            need(all(code[:PREFIX] != other[:PREFIX] for other in self.noted), f"{code} starts as another one of the fight's")
+            self.noted.append(code)
         return code
 
-    def find(self, name, games, own, what):
+    def find(self, name, games, owns, what):
         """The code of a name of the game's or of the mod's. The mod's is noted, for the text."""
         name = plain(name)
         code = lookup(games).get(name)
         if code is not None:
             return code
-        if name in own:
-            self.used[f"{'map' if what == 'map' else 'boss'} {name}"] = own[name]
-            return own[name]
-        if what == "enemy" and own_boss(name):
+        if name in owns:
+            self.used[f"{'map' if what == 'map' else own(owns[name])} {name}"] = owns[name]
+            return owns[name]
+        if what == "enemy" and own(name):
             return name
         if what == "map" and name.isdigit() and int(name) in OWN_MAPS:
             return int(name)
-        close = difflib.get_close_matches(name, [*lookup(games), *own], 1)
+        close = difflib.get_close_matches(name, [*lookup(games), *owns], 1)
         raise Wrong(f'there is no {what} "{name}"' + (f'; is it "{close[0]}"?' if close else ""))
 
     # ---- all of it together
@@ -221,7 +271,7 @@ class Fight:
             self.at(0, lambda: need(names & {*self.said}, what))
 
     def check_script(self, boss, file):
-        need(boss in self.bosses or boss in arena.STORY_BOSSES.values(),
+        need(own_boss(boss) or boss in arena.STORY_BOSSES.values(),
              f"{file}: only a boss of the story, or of your own, can have a script")
         need(boss in self.fighters, f"{file}: no round has whose it is")
         data = (self.path.parent / file).read_bytes().replace(b"\r", b"")
@@ -233,7 +283,7 @@ class Fight:
         scene = self.read_other(file, scenes.Scene)
         for name in scene.effects:
             self.check_effect(self.names, file, name)
-        is_own, of_the_story = boss in self.bosses, boss in arena.STORY_BOSSES.values()
+        is_own, of_the_story = own_boss(boss), boss in arena.STORY_BOSSES.values()
         for word, used in (("plays", scene.plays), ("hidden", scene.hidden)):
             need(is_own or of_the_story or not used, f'{file}: "{word}" is for the bosses of the story and your own; the '
                                                      "others come in as they always do")
@@ -270,23 +320,40 @@ class Fight:
         return name in arena.MOD_EFFECTS or (mod.assets / f"kh1fx/{name}.fx").is_file()
 
     def check_company(self):
-        """Who fills his round, or has a room of his own; and the two that have one script between them."""
+        """Who fills his round, has a room of his own or makes copies of himself; and the two that have one script
+        between them."""
         names = {code: name for name, code in arena.everybody().items()}
         room_called = {number: name for name, number in arena.ROOMS.items()}
+        story_called = {number: name for name, number in arena.STORY_ROOMS.items()}
         room = room_called.get(self.map)
-        for line, waves in self.played:
+        for number, (line, waves) in enumerate(self.played, 1):
+            here = self.round_maps.get(number, self.map)
             for kind, count in (one for wave in waves for one in wave):
                 own, name = arena.ROOM_OF.get(kind), names.get(kind, kind)
+                if own in story_called:
+                    self.at(line, lambda: need(own == here, f'"{name}" fights only on the map "{story_called[own]}"'))
+                    own = None
                 is_alone = (count, len(waves), len(waves[0])) == (1, 1, 1)
                 self.at(line, lambda: need(is_alone or not (own or kind in arena.GROUPS),
                                            f'"{name}" needs a round for himself, and goes once'))
                 self.at(line, lambda: need(not own or (own == self.map and len(self.played) == 1),
                                            f'"{name}" fights only on the map "{room_called.get(own)}", and in the only round'))
                 self.at(line, lambda: need(own or not room, f'on the map "{room}" there is only room for its own boss'))
-        for one, other in arena.SAME_SCRIPT.items():
-            self.at(0, lambda: need(not {one, other} <= self.fighters, f'"{names[one]}" and "{names[other]}" have the same '
-                                                                      "script in the game: one in each fight"))
+            fighters = {kind for wave in waves for kind, _ in wave}
+            for one in sorted(arena.ONCE_IN_A_ROUND & fighters):
+                times = sum(count for wave in waves for kind, count in wave if kind == one)
+                why = "makes copies of himself, and goes" if one in arena.COPY_THEMSELVES else "goes"
+                self.at(line, lambda: need(times == 1, f'"{names[one]}" {why} once in each round'))
+            if arena.CROCODILE in fighters:
+                last = {kind for kind, _ in waves[-1]}
+                self.at(line, lambda: need(
+                    {arena.CROCODILE, arena.ITS_CAPTAIN} <= last,
+                    f'"{names[arena.CROCODILE]}" goes with Captain Hook, in the last group of the round'))
+            for one, other in arena.SAME_SCRIPT.items():
+                self.at(line, lambda: need(not {one, other} <= fighters, f'"{names[one]}" and "{names[other]}" have the '
+                                                                         "same script in the game: one in each round"))
         if room:
+            self.at(0, lambda: need({*self.maps} == {self.map}, f'on the map "{room}" the whole fight is there'))
             self.at(0, lambda: need(self.presents, "the boss of that map always comes in with his scene"))
             for boss, _ in self.scenes:
                 self.at(self.whose["scene", boss], lambda: need(False, "the boss of that map has a scene of his own there"))

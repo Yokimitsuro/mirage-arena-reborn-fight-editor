@@ -245,19 +245,19 @@ class Digest:
             self.word(word)
 
 
-def hash_files(assets, own_map, bosses, prefix):
+def hash_files(assets, maps, fighters, prefix):
     """HashFiles, in the client's FightPack.h: the same number for the same files, whoever
-    has them. From each archive it goes to those it names that start as its boss does."""
+    has them. From each archive it goes to those it names that start as it does."""
     paths, digest = [], Digest()
 
     def visit(path, own):
         if path not in (known for known, _ in paths):
             paths.append((path, own))
-    if own_map:
-        visit(f"arc/map/vs{own_map}.arc", f"vs{own_map}")
-        visit(f"arc/preset/vs/vs{own_map}ex.arc", f"vs{own_map}")
-    for boss in bosses:
-        visit(f"arc/boss/{boss}.arc", boss[:prefix])
+    for number in maps:
+        visit(f"arc/map/vs{number}.arc", f"vs{number}")
+        visit(f"arc/preset/vs/vs{number}ex.arc", f"vs{number}")
+    for fighter in fighters:
+        visit(f"arc/{'boss' if fighter[0] == 'b' else 'enemy'}/{fighter}.arc", fighter[:prefix])
     for path, own in paths:   # It grows as it goes.
         file = assets / path
         need(file.exists(), f"{path} is missing in {assets}")

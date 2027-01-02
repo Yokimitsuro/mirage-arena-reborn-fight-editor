@@ -2,9 +2,10 @@
 // it seen in the fight's map as it goes.
 import { documentOf } from "../../core/document.js";
 import { usersOf } from "../../core/files.js";
-import { fighter, mapNamed, movesOf, takesScript } from "../../core/names.js";
+import { fighter, mapNamed, movesOf, storyRoomOf, takesScript } from "../../core/names.js";
 import { placesOf } from "../../core/places.js";
 import { store } from "../../core/store.js";
+import { roundsOf } from "../../formats/fight.js";
 import { cameraAt, toMap, viewAt } from "../../formats/scene-camera.js";
 import { keysOf, readScene } from "../../formats/scene.js";
 import { Text } from "../../formats/text.js";
@@ -29,9 +30,11 @@ function whoseScene(name) {
   for (const fight of usersOf(name)) {
     const text = new Text(store.mod.texts[fight]);
     const line = text.all().find(({ key, value }) => key.startsWith("scene ") && value === name);
-    if (line) return { who: fighter(line.key.slice("scene ".length)), map: mapNamed(text.get("map")), fight };
+    const last = roundsOf(text).pop()?.own["round map"]?.value;      // It is there that somebody comes in.
+    if (line) return { who: fighter(line.key.slice("scene ".length)), map: mapNamed(last ?? text.get("map")), fight };
   }
-  return { who: fighter(name.slice(0, -".scene".length).replace(/_/g, " ")), map: mapNamed("Arena"), fight: null };
+  const who = fighter(name.slice(0, -".scene".length).replace(/_/g, " "));
+  return { who, map: mapNamed(storyRoomOf(who) ?? "Arena"), fight: null };
 }
 
 // What its parts share: the scene, the moment that is seen and what is chosen.
@@ -68,7 +71,7 @@ class SceneEditor {
       this.places = await placesOf(this.map);
       this.preview.show(this.map, this.who).then(() => this.panel());
     }
-    this.preview.lookAt(this.places.boss);
+    this.preview.lookAt(this.bossPlace());
   }
 
   // ---- changing it
@@ -99,7 +102,7 @@ class SceneEditor {
   // ---- where things are
 
   bossPlace() {
-    const [x, y, z, turn] = this.places.boss, { faces } = this.scene;
+    const [x, y, z, turn] = this.places.homes?.[this.who?.code] ?? this.places.boss, { faces } = this.scene;
     return [x, y, z, faces === "players" ? turn : faces * Math.PI / 180];
   }
   // What the places of a camera are said from: whom is boss, player or map.

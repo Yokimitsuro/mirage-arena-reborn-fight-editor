@@ -8,7 +8,9 @@ from fight import Fight
 from gamefiles import Wrong, need
 from texts import text_of
 
-WHERE = re.compile(r"([^\s:,/\\][^:,/\\]*\.(?:txt|scene|effect|walls|lua|png))(?:, line (\d+))?(?:: |, (?=line))", re.I)
+from .project import ENDINGS
+
+WHERE = re.compile(r"([^\s:,/\\][^:,/\\]*\.(?:" + ENDINGS + r"))(?:, line (\d+))?(?:: |, (?=line))", re.I)
 LINE = re.compile(r"line (\d+): ")
 
 

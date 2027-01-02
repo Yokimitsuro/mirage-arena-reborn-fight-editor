@@ -21,7 +21,7 @@ export function isModel(bytes) {
   return text(bytes, 0, 3) === "PMO";
 }
 
-// {textures: [{name, at, slide}], parts: [{texture, second, join, both, hides, shines, count,
+// {textures: [{name, at, slide}], parts: [{group, texture, second, join, both, hides, shines, count,
 // corners}], bones: [{name, parent, matrix, back}], middle, late}.
 // slide: how far the picture moves in each step of the game. second: it goes after all that is solid.
 // both: it is seen from behind too. hides: what is behind it, even if it lets see through.
@@ -69,7 +69,7 @@ function readList(data, at, { scale, moves, second }, known, parts) {
     const head = take(PART), corners = data.getUint16(head, true);
     if (!corners) return;
     const texture = data.getUint8(head + 2), size = data.getUint8(head + 3), flags = data.getUint32(head + 4, true);
-    const strips = data.getUint8(head + 9), look = data.getUint16(head + 10, true);
+    const group = data.getUint8(head + 8), strips = data.getUint8(head + 9), look = data.getUint16(head + 10, true);
     const bones = moves ? Array.from({ length: PART_BONES }, () => data.getUint8(take(1))) : [];
     if (flags >>> 24 & 1) known.color = data.getUint32(take(4), true);
     if ((look & HIDES) !== known.hides) {
@@ -81,7 +81,7 @@ function readList(data, at, { scale, moves, second }, known, parts) {
     take(-at & 3);
     const order = triangles(flags >>> 28, corners, lengths), join = JOIN[look & JOINS] ?? "over";
     parts.push({
-      texture: texture === NO_TEXTURE ? -1 : texture, second, join: second && join === "solid" ? "over" : join,
+      group, texture: texture === NO_TEXTURE ? -1 : texture, second, join: second && join === "solid" ? "over" : join,
       both: (look & BOTH_FACES) > 0, hides, shines: (look & SHINES) > 0, count: order.length, corners: read(order),
     });
   }

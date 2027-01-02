@@ -6,6 +6,7 @@ const MOTION_STEPS = 30;                   // A second, unless the motion says a
 const WAITING = ["010", "011", "001", "002"];        // By the numbers that they give it.
 // In the order of the file: place, angles and size, each with its three ways. A bone has them as angles, place, size.
 export const CHANNELS = [3, 4, 5, 0, 1, 2, 6, 7, 8];
+const STILL = 0x8000;                      // Of a bone: it stays as it was made.
 
 // [{name}]: each is read when it is needed (readMotion), into the same one.
 export function readMotions(bytes) {
@@ -17,7 +18,7 @@ export function readMotions(bytes) {
   return motions;
 }
 
-// It puts in it {frames, rate, bones: [[nine channels: {times, values} or null]]}.
+// It puts in it {frames, rate, bones: [[nine channels: {times, values} or null] or null]}.
 export function readMotion(motion) {
   if (motion.bones) return motion;
   const data = view(motion.bytes), { at } = motion, count = data.getUint16(at + 6, true);
@@ -26,7 +27,8 @@ export function readMotion(motion) {
   const reader = new Channels(data, at + HEAD + 2 * count, motion.frames);
   motion.bones = Array.from({ length: count }, (_, i) => {
     const flags = data.getUint16(at + HEAD + 2 * i, true);
-    return CHANNELS.map((_, bit) => flags >> bit & 1 ? reader.next() : null);
+    const channels = CHANNELS.map((_, bit) => flags >> bit & 1 ? reader.next() : null);
+    return flags & STILL ? null : channels;
   });
   return motion;
 }

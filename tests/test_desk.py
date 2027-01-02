@@ -77,9 +77,24 @@ class TheMod(WithAMod):
         self.assertIn("script Master Eraqus: hers.lua   # his\n# his.lua\n", self.texts()["one.txt"])
         self.assertEqual(self.desk.check(), [])
 
+    def test_a_song_of_its_own(self):
+        """One that the game could not play is said at once. (What a right one becomes, FightKit's tests see.)"""
+        mod = self.desk.open_one()
+        for name, data in (("night.ogg", b"OggS and nothing else"), ("night.ogg", b""), ("night.exe", b""), ("../night.ogg", b"")):
+            with self.assertRaises(Wrong, msg=name):
+                mod.save_song(name, data)
+        self.assertEqual(self.desk.contents()["songs"], {})
+        mod.fights.joinpath("night.ogg").write_bytes(b"one")
+        self.assertEqual([*self.desk.contents()["songs"]], ["night.ogg"])
+        self.assertEqual(self.desk.save({"one.txt": FIGHT + "round music: night.ogg\nmusic: Dark Hide\n"}), [])
+        self.assertEqual(self.desk.save({"one.txt": FIGHT + "round music: day.ogg\n"}),
+                         [{"file": "one.txt", "line": 6, "text": "day.ogg is not beside the text"}])
+
     def test_names_written_by_hand(self):
-        (self.folder / "names.txt").write_text("boss Dark Eraqus: b21ex00\nboss : b22ex00\nmap  Old  Ruins: 30\nboss\n", "utf-8")
+        (self.folder / "names.txt").write_text("boss Dark Eraqus: b21ex00\nboss : b22ex00\nmap  Old  Ruins: 30\nboss\n"
+                                               "enemy Dark Chili: m62ex00 flies\n", "utf-8")
         contents = self.desk.contents()
+        self.assertEqual(contents["enemies"], {"Dark Chili": "m62ex00"})
         self.assertEqual((contents["bosses"], contents["maps"]), ({"Dark Eraqus": "b21ex00"}, {"Old  Ruins": 30}))
 
     def test_what_is_taken_away_is_kept(self):

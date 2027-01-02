@@ -42,6 +42,94 @@ local EVERYTHING = 100        -- Health is a share of the whole, in hundredths.
 
 --@ONLINE@
 
+-- Calls something, and then after(), also when it fails.
+local function guarded(after, ...)
+    local results = {pcall(...)}
+    after()
+    if not results[1] then
+        error(results[2], 0)
+    end
+    return unpack(results, 2)
+end
+
+-- Other functions of the game's instead of its own, each as {space, name, function}; or back.
+local function swap(list)
+    for _, one in ipairs(list) do
+        local space, name = one[1], one[2]
+        space[name], one[3] = one[3], space[name]
+    end
+end
+
+-- Whether somebody else plays. The game answers with three, and no one where there are fewer. A
+-- guest is never alone, although the character of the host may not be there yet.
+local function with_others(self)
+    local _, second, third = Player.GetPlayers()
+    return network_guest(self) or (second ~= nil and second ~= 0 and second ~= NULL_HANDLE) or
+        (third ~= nil and third ~= 0 and third ~= NULL_HANDLE)
+end
+
+-- The cameras that a state of a story boss has are for the one it goes for: the others keep
+-- theirs. A state has them only to look at, and goes on when they end.
+local function only_its_target_sees(state)
+    for _, part in ipairs({"OnBeginState", "OnUpdate"}) do
+        local action = state[part]
+        state[part] = function(self, ...)
+            if self.targetHandle == Player.GetHandle() then
+                return action(self, ...)
+            end
+            local create = Camera.CreateExusiaCamera
+            function Camera.CreateExusiaCamera()
+                return NULL_HANDLE
+            end
+            return guarded(function() Camera.CreateExusiaCamera = create end, action, self, ...)
+        end
+    end
+end
+
+-- A scene in the middle of the battle: the screen goes dark, the players are hidden and held, and
+-- the cameras look at a place of the boss's own room. Who is told late of its start, or early of
+-- its end, would be left like that. Here all of it is left out, and the boss does the rest where he
+-- is, as if the scene had been seen.
+local function goes_on_in_battle(state)
+    local function nothing() end
+    local function done() return true end
+    local function none() return NULL_HANDLE end
+    for _, part in ipairs({"OnBeginState", "OnUpdate", "OnEndState"}) do
+        local action = state[part]
+        state[part] = function(self, ...)
+            local list = {
+                {Camera, "CreateExusiaCamera", none}, {Player, "ResetCamera", nothing},
+                {Player, "NotifyEventStart", nothing}, {Player, "NotifyEventEnd", nothing},
+                {Script, "StartFadeOut", nothing}, {Script, "IsEndFadeOut", done},
+                {Script, "StartFadeIn", nothing}, {Script, "IsEndFadeIn", done},
+                {Script, "DisablePauseChecker", nothing}, {Script, "EnablePauseChecker", nothing},
+                {Script, "SetSceneColor", nothing}, {Entity, "SetLocalPos", nothing},
+                {Entity, "SetOldLocalPos", nothing}, {Entity, "SetRot", nothing},
+            }
+            swap(list)
+            return guarded(function() swap(list) end, action, self, ...)
+        end
+    end
+end
+
+-- Vanitas swims under the floor as a shadow, and comes up when he is right under the one he goes
+-- for. A guest's is where the host's was a moment ago, and may never get that close: it stayed down
+-- there for seconds while the host's was already striking. For it, somewhat further is close enough.
+local function comes_up_with_the_hosts(state)
+    local CLOSE, NEAR_ENOUGH = 0.5, 1.5 * 1.5
+    local goes_on = state.OnUpdate
+    function state.OnUpdate(self)
+        local apart = Entity.CalcDistanceXZSq
+        if network_guest(self) then
+            function Entity.CalcDistanceXZSq(...)
+                local far = apart(...)
+                return far > NEAR_ENOUGH and far or CLOSE
+            end
+        end
+        return guarded(function() Entity.CalcDistanceXZSq = apart end, goes_on, self)
+    end
+end
+
 -- ---------------------------------------------------------------------------------------
 -- The bosses of the game: a plain name for each thing their own scripts know how to do.
 --
@@ -102,6 +190,9 @@ Fight.bosses.b40ex00 = {      -- Master Xehanort
         end
     end,
     more_health = true,
+    mend = function(states)
+        only_its_target_sees(states.UltimateFreeze)
+    end,
 }
 
 Fight.bosses.b12ex00 = {      -- The Vanitas Remnant
@@ -123,6 +214,9 @@ Fight.bosses.b12ex00 = {      -- The Vanitas Remnant
     ready = function(self)
         self.stack:clear()
         self.stack:push("Idling")
+    end,
+    mend = function(states)
+        comes_up_with_the_hosts(states.ShadowDiving)
     end,
 }
 
@@ -147,6 +241,17 @@ Fight.bosses.b01ex00 = {      -- The Unknown
         self.stack:push("BattleIdling")
         self:SetNextAttackID(state)
     end,
+    mend = function(states)
+        only_its_target_sees(states.Restraint_Death)
+        -- He is gone from sight at the very end of this one, which a guest may not get to.
+        local ends = states.Banishu.OnEndState
+        function states.Banishu.OnEndState(self)
+            ends(self)
+            if network_guest(self) and not self.BanishuFlag then
+                self:EnablePredator(true)
+            end
+        end
+    end,
 }
 
 -- The rest of the story's. What each of them does next is in a list of its own, or nowhere: after
@@ -170,6 +275,39 @@ Fight.bosses.b10ex00 = {      -- Vanitas
     more_health = true,
 }
 
+Fight.bosses.b11ex00 = {      -- Vanitas at the end of Ventus's story
+    attacks = {
+        combo = "SuccessionAttack", cross_discharge = "XDisCharge", dark_thundaga = "DarkThundaga",
+        dark_splicer = "DarkSplicer1GroundBattle", dark_axis = "DarkAxisGroundBattle",
+    },
+    answers = {cartwheel = "Cartwheel", jump_back = "BackhandsSpringJump"},
+    quiet = {"Idling"},
+    motions = {idle = "010", run = "040", combo = "300"},
+    voices = 105,
+    ready = empties_its_list,
+    more_health = true,
+    mend = function(_, class)
+        -- In the story his room breaks when he has no health left, and the two go on in the air, in
+        -- a battle of duels that is for Ventus alone. Here he falls as the others do.
+        local falls = class.OnDead
+        function class.OnDead(self, ...)
+            self.airBattle = true
+            return guarded(function() self.airBattle = false end, falls, self, ...)
+        end
+        -- The floor of that room comes with him, and the one of the map is there already.
+        local init = class.OnInit
+        function class.OnInit(self, ...)
+            local create = Entity.CreateEntity
+            function Entity.CreateEntity()
+                return NULL_HANDLE
+            end
+            return guarded(function() Entity.CreateEntity = create end, init, self, ...)
+        end
+        -- What the game tells him of those duels.
+        function class.OnMessage() end
+    end,
+}
+
 Fight.bosses.b63ex00 = {      -- Vanitas and Ventus in one
     attacks = {
         combo = "SuccessionAttack2", dark_thundaga = "DarkThundaga", light_pillars = "GrandCross",
@@ -181,7 +319,48 @@ Fight.bosses.b63ex00 = {      -- Vanitas and Ventus in one
     voices = 104,
     ready = empties_its_list,
     more_health = true,
+    mend = function(states)
+        comes_up_with_the_hosts(states.ShadowDiving)
+    end,
 }
+
+-- Two of Terra-Xehanort's attacks leave something in the room that only their last moments take
+-- away. A guest goes on with what the host does, which is often a moment before the end of his own.
+local function leaves_nothing_behind(class)
+    local HOVERS, FLIES, BETWEEN = 3, 2, 20    -- (Steps of a rock, and frames from one to the next.)
+    local ends, every_frame = class.AttackEndState, class.OnUpdate
+    function class.AttackEndState(self, ...)
+        -- His cannon is a body of its own. This tells that it has not been taken away yet.
+        if self.keyModelOffFlag == 1 then
+            Entity.Out(self.workHandle)
+        end
+        -- The rocks that come out of the ground hang in the air until he throws them, one by one.
+        self.mirageRocks = self.mirageRocks or {}
+        for _, rock in pairs(self.RockstormBullet or {}) do
+            if rock.handle then
+                table.insert(self.mirageRocks, rock.handle)
+                rock.handle = nil
+            end
+        end
+        return ends(self, ...)
+    end
+    function class.OnUpdate(self, ...)
+        local rocks = self.mirageRocks
+        self.mirageNextRock = (self.mirageNextRock or 0) - Entity.GetFrameRate(self.myHandle)
+        for index = #(rocks or {}), 1, -1 do
+            local rock = EntityManager:GetEntity(rocks[index])
+            if not rock or rock.noHitBg ~= 0 or rock.step == FLIES then
+                table.remove(rocks, index)
+            elseif self:GetState() == "Dead" then
+                Bullet.DeleteBullet(rocks[index])
+                table.remove(rocks, index)
+            elseif rock.step == HOVERS and self.mirageNextRock <= 0 then
+                rock.step, self.mirageNextRock = FLIES, BETWEEN
+            end
+        end
+        return every_frame(self, ...)
+    end
+end
 
 Fight.bosses.b50ex00 = {      -- Terra-Xehanort
     attacks = {
@@ -196,9 +375,238 @@ Fight.bosses.b50ex00 = {      -- Terra-Xehanort
         self.stack:push("BattleIdling")
     end,
     more_health = true,
+    mend = function(_, class)
+        leaves_nothing_behind(class)
+    end,
+}
+
+Fight.bosses.b51ex00 = Fight.bosses.b50ex00      -- Terra-Xehanort II, the one of Radiant Garden
+
+-- The Guardian is a body of its own that goes for the player of the game it is in: it looks for
+-- them, catches them and has a camera for them. So each game has its own, and everybody is attacked.
+-- Terra-Xehanort tells it what to do, and a guest's does what the host's does: he may go on to
+-- something else while the Guardian still has somebody here.
+local function guardian_for_each(class)
+    if rawget(class, "mirageEach") then
+        return
+    end
+    rawset(class, "mirageEach", true)
+    local states = class.states
+    local LONGEST = 2.5 * FRAMES   -- That it holds somebody.
+    -- Whoever it has is let go, with everything as it was before.
+    local function let_go(self)
+        local player = self.playerHandle
+        if self.bCapture or self.mirageHolds then
+            Entity.AttachCoord(NULL_HANDLE, "Root", player, "Root")
+            Player.SetTrgFlagCancel(player, 1)
+        end
+        if self.bCapture then
+            Entity.SetLocalPos(player, self.vPlayerPos)
+            Entity.EnableLockon(self.terraHandle, 1)
+            Camera.SetPlayerCameraSuspend(0)
+        end
+        if self.camHandle ~= NULL_HANDLE then
+            Camera.CameraDestroy(self.camHandle)
+            self.camHandle = NULL_HANDLE
+        end
+        if self.effHandle ~= NULL_HANDLE then
+            Effect.Fadeout(self.effHandle, 0)
+            self.effHandle = NULL_HANDLE
+        end
+        self.bCapture, self.mirageHolds = false, nil
+    end
+    -- From wherever it was, behind him again. He strikes alone, and by then it is out of sight.
+    local function comes_back(self)
+        Entity.ClearSpeed(self.myHandle)
+        self:Attach(true)
+        Entity.EnableBodyColl(self.myHandle, 1)
+        Entity.EnableHeavy(self.myHandle, 0)
+        self:AlphaFade(self.insTerra.bStatusAir == false and 0 or 1, 16)
+    end
+
+    -- It comes out once, in the scene that presents him, and after that it only stays there.
+    local waits = states.Standby
+    local waiting = waits.OnUpdate
+    function waits.OnUpdate(self, ...)
+        if Entity.GetCurrentMotion(self.myHandle) ~= self.MOT_IDLING and Entity.IsMotionEnd(self.myHandle) then
+            Entity.SetMotion(self.myHandle, self.MOT_IDLING, -1)
+        end
+        waiting(self, ...)
+    end
+
+    -- It comes up from under the floor where each one is, and takes them up if it catches them.
+    local dive = states.Attack2
+    local dives, dived = dive.OnUpdate, dive.OnEndState
+    local DOWN = 20   -- The last steps, once it has let go: it is back behind him.
+    function dive.OnUpdate(self, ...)
+        dives(self, ...)
+        if self.nStep == 11 then   -- They are on the floor already.
+            self.bCapture = false
+        end
+    end
+    function dive.OnEndState(self, ...)
+        local cut = self.nStep > 0 and self.nStep < DOWN
+        let_go(self)
+        if cut then
+            comes_back(self)
+        end
+        FVECTOR3.set(self.vWork0, 1, 1, 1)
+        Enemy.SetSceneColor(self.vWork0, 30)
+        dived(self, ...)
+    end
+
+    -- It goes off to grab somebody, and comes back if it gets no one.
+    local grab = states.Attack4
+    local grabbed = grab.OnEndState
+    function grab.OnEndState(self, name, ...)
+        grabbed(self, name, ...)
+        if name ~= "Capture" then
+            comes_back(self)
+        end
+    end
+
+    -- It catches somebody for him to strike. By itself it held them until his own scene started.
+    local hold = states.Capture
+    local holds, held = hold.OnBeginState, hold.OnEndState
+    function hold.OnBeginState(self, ...)
+        holds(self, ...)
+        self.mirageHolds = LONGEST
+    end
+    function hold.OnUpdate(self)
+        if self.nStep == 0 then
+            Entity.SetMotion(self.myHandle, self.MOT_ATK5_IN, -1)
+            self.nStep = 1
+        elseif self.nStep == 1 then
+            self.mirageHolds = self.mirageHolds - Entity.GetFrameRate(self.myHandle)
+            if self.mirageHolds <= 0 or Player.IsDamageFlagCapture(self.playerHandle) ~= true then
+                let_go(self)
+                Entity.SetMotion(self.myHandle, self.MOT_ATK5_OUT, -1)
+                self.nStep = 2
+            end
+        elseif Entity.IsMotionEnd(self.myHandle) then
+            self:GotoState("Idling")
+        end
+    end
+    function hold.OnEndState(self, ...)
+        let_go(self)
+        held(self, ...)
+        comes_back(self)
+    end
+
+    local goto_state = class.GotoState
+    function class.GotoState(self, name, ...)
+        local busy = (self.bCapture and self:GetState() == "Attack2") or self.mirageHolds
+        if busy and name ~= "Dead" and name ~= "Capture" then
+            return
+        end
+        return goto_state(self, name, ...)
+    end
+    local destroyed = class.OnDestroy
+    function class.OnDestroy(self, ...)
+        let_go(self)
+        if destroyed then
+            return destroyed(self, ...)
+        end
+    end
+end
+
+Fight.bosses.b52ex00 = {      -- Terra-Xehanort III, with the Guardian
+    attacks = {
+        guardian_fists = "Attack0", ground_wave = "Attack1", guardian_dive = "Attack2",
+        dark_orbs = "Attack3", guardian_grab = "Attack4", combo = "Attack5", sonic_rush = "Attack6",
+    },
+    quiet = {"Idling", "MoveIdling", "Move", "LRMove"},
+    voices = 108,
+    parts = {"ushiroHandle"},
+    ready = empties_its_list,
+    more_health = true,
+    mend = function(states, class)
+        -- In the story only one plays, and some of his moves went for them without looking.
+        function class.GetTargetHandle(self)
+            self.playerHandle = Player.GetHandle()
+            self.targetHandle = Enemy.SearchAttackEntity(self.myHandle, SEARCH_TYPE_NEAR)
+        end
+        -- The Guardian is there from the start, whatever a guest is told of first. Nobody sees it
+        -- until he calls it in the scene that presents him, or the battle starts.
+        local init, every_frame = class.OnInit, class.OnUpdate
+        function class.OnInit(self, ...)
+            init(self, ...)
+            local none = self.vZero
+            self:setupUshiro(Entity.CreateEntity("b56ex00", none, none, self.myHandle))
+            self.insUshiro:AlphaFade(0, 1)
+            self.playerHandle = Player.GetHandle()
+            self.mirageCalls = Entity.GetMotionIndex(self.myHandle, "414")
+        end
+        local setup = class.setupUshiro
+        function class.setupUshiro(self, handle)
+            setup(self, handle)
+            guardian_for_each(getmetatable(self.insUshiro).__index)
+        end
+        function class.OnUpdate(self, ...)
+            local guardian = self.insUshiro
+            guardian.targetHandle = self.targetHandle
+            if self.mirageCalls then
+                local calls = Entity.GetCurrentMotion(self.myHandle) == self.mirageCalls
+                if calls then
+                    Entity.SetMotion(self.ushiroHandle, guardian.MOT_APPEAR, -1)
+                end
+                if calls or self:GetState() ~= "Standby" then
+                    self.mirageCalls = nil
+                    guardian:AlphaFade(self.bStatusAir and 1 or 0, 16)
+                end
+            end
+            return every_frame(self, ...)
+        end
+        -- When he has little health left he does nothing but grab, for a scene with a command to
+        -- press that changes his own room and is for one player. Here there is no such scene: he
+        -- strikes whoever the Guardian holds, and goes on with the battle.
+        local think = class.thinkAttack
+        function class.thinkAttack(self, ...)
+            local guardian = self.insUshiro
+            local damage = guardian.getDLDamage
+            function guardian.getDLDamage() return 0 end
+            return guarded(function() guardian.getDLDamage = damage end, think, self, ...)
+        end
+        local LONGEST = 3 * FRAMES   -- To get to whom it holds.
+        local goes, going = states.Capture.OnBeginState, states.Capture.OnUpdate
+        function states.Capture.OnBeginState(self, ...)
+            goes(self, ...)
+            self.targetHandle = Player.GetHandle()   -- Whom it holds in the host's game.
+            self.mirageGoes = LONGEST
+        end
+        function states.Capture.OnUpdate(self, ...)
+            self.mirageGoes = self.mirageGoes - Entity.GetFrameRate(self.myHandle)
+            if self.mirageGoes <= 0 or self.insUshiro:GetState() ~= "Capture" then
+                self.insKeyBlade:AlphaFade(0, 16)
+                self:GotoState("Idling")
+                return
+            end
+            return going(self, ...)
+        end
+        -- It falls with him, also where the news of an earlier blow came after that of his end.
+        local falls = states.Dead.OnBeginState
+        function states.Dead.OnBeginState(self, ...)
+            falls(self, ...)
+            if self.insUshiro:GetState() ~= "Dead" then
+                self.insUshiro:GotoState("Dead")
+            end
+        end
+        local function nothing() end
+        states.Attack7 = {
+            OnBeginState = function(self)
+                self.bDualLimit, self.bStatusAir = false, true
+                self.insKeyBlade:AlphaFade(0, 16)
+            end,
+            OnUpdate = function(self)
+                self:GotoState("Idling")
+            end,
+            OnEndState = nothing,
+        }
+    end,
 }
 
 Fight.bosses.b30ex00 = {      -- Braig
+    waits_in = "Appear",
     attacks = {
         round_shots = "RoundShoot", dash_shots = "DashShoot", charged_shot = "ChargeShoot",
         upside_down_shots = "InvertedShoot", warp_shots = "WarpShoot", ultima = "ArutemaShoot",
@@ -232,31 +640,233 @@ Fight.bosses.b02ex00 = {      -- The Dark Hide
         ScratichFast11 = true, Scratich1 = true, Scratich11 = true, TailAttack1 = true,
     },
     goes_for_everybody = true,
-    mend = function(states)
+    mend = function(states, class)
+        -- Before each blow of his first part he goes, and the game is seen through his eyes with
+        -- all of it slowed down. That is for one player: with more, everybody would be slowed and
+        -- lose their own view, and a guest, told of the blow before the camera ends, kept it. Then
+        -- only the one he goes for sees it, with a camera that lasts without slowing anything. The
+        -- others see his eyes in the dark. Later he is seen, and he strikes.
+        local GONE, SEEN, STARTS = 2.5 * FRAMES, 0.7 * FRAMES, 8   -- Left until the blow.
+        local STRIKES = {Battole1Rush = {"302"}, Scratich1 = {"304", 1, -1}, Scratich11 = {"305", 1, -1}}
+        -- By its name: the numbers that his script starts with are not those of his animations, and
+        -- with one that he has not got his neck, which he turns in each frame, never stops.
+        local function motion(self, name)
+            return Entity.GetMotionIndex(self.myHandle, name)
+        end
+        local EYES, BODY, ANGLE, NEAREST = 28, 2, 80, 3   -- His bone, the player's, degrees, metres.
+        local from, to, black = FVECTOR3.new(0, 0, 0), FVECTOR3.new(0, 0, 0), FVECTOR3.new(0, 0, 0)
+        local function stop_seeing(self)
+            local view = self.mirageView
+            if view then
+                self.mirageView = nil
+                Camera.CameraDestroy(view.camera)
+                DeleteFisheyeLens(self.myHandle)
+                Script.SettingFog(black, view.fog_near, view.fog_far)
+                self.cameraEndTimer = -1   -- His own takes the red away.
+            end
+        end
+        local function see(self, left)   -- From here to the player, faster and faster.
+            if left <= SEEN or self.targetHandle ~= Player.GetHandle() then
+                return stop_seeing(self)
+            end
+            Entity.GetWorldPos(from, self.myHandle, EYES)
+            Entity.GetWorldPos(to, self.targetHandle, BODY)
+            local x, y, z = to:getx() - from:getx(), to:gety() - from:gety(), to:getz() - from:getz()
+            local far = Math.Sqrt(x * x + y * y + z * z)
+            local done = (GONE - left) / (GONE - SEEN)
+            local near = far > NEAREST and done * done * (1 - NEAREST / far) or 0
+            from:set(from:getx() + x * near, from:gety() + y * near, from:getz() + z * near)
+            local view = self.mirageView
+            if not view then
+                view = {fog_near = Script.GetFogNear(), fog_far = Script.GetFogFar()}
+                view.camera = Camera.CameraCreate(from, to)
+                self.mirageView = view
+                Camera.SetCameraViewAngle(view.camera, ANGLE * PI / 180)
+                Camera.SetViewCollision(view.camera, true)
+                Script.SettingFog(black, view.fog_near * 5, view.fog_far * 9)
+                self.cameraStep, self.cameraEndTimer = 1, left - SEEN   -- His own makes it red.
+            end
+            Camera.CameraSetPos(view.camera, from)
+            Camera.CameraSetView(view.camera, to)
+        end
+        local function face(self)
+            Entity.TurnTargetYDegree(self.myHandle, self.targetHandle, 180)
+        end
+        local function show(self, frames)
+            Entity.SetupModelFade(self.myHandle, 0, 1, frames)
+            Entity.EnableLockon(self.myHandle, 1)
+        end
+        local function start_strike(self, name)
+            self.mirageStruck = name
+            local strike = STRIKES[name]
+            if strike then
+                self:setMotionNoCheck(motion(self, strike[1]), strike[2], strike[3])
+            end
+        end
+        local before = states.FormerStep
+        local begin, update, finish = before.OnBeginState, before.OnUpdate, before.OnEndState
+        function before.OnBeginState(self)
+            self.mirageComes = with_others(self) and GONE or nil
+            self.mirageStruck = nil
+            begin(self)
+            if self.mirageComes then
+                self.gameSpeed, self.nextState = 1, nil
+                self:SetEyeLight()
+            end
+        end
+        function before.OnUpdate(self)
+            if not self.mirageComes then
+                return update(self)
+            end
+            local was = self.mirageComes
+            local left = was - Entity.GetFrameRate(self.myHandle)
+            self.mirageComes = left
+            face(self)
+            see(self, left)
+            if was > SEEN and left <= SEEN then
+                show(self, 20)
+            end
+            if was > STARTS and left <= STARTS then
+                self.nextState = self.stack:pop(1)
+                start_strike(self, self.nextState)
+            end
+            if left <= 0 then
+                self:GotoState(self.nextState)
+            end
+        end
+        function before.OnEndState(self)
+            stop_seeing(self)
+            if self.camera ~= nil and self.camera ~= NULL_HANDLE then
+                self:DeleteAttackCamera()
+                self.cameraEndTimer = -1
+                DeleteFisheyeLens(self.myHandle)
+            end
+            finish(self)
+        end
+        -- The game is slowed down for a player who is alone, and for nobody else. Only these of his
+        -- own bring it back to its speed: a script may choose another, and he may die in the middle.
+        -- Once it is back he says nothing more: at the end it is the Arena that slows it down.
+        -- (He may be in two rounds, and the game's own order is under his first one's.)
+        local him, slowed_by = nil, false
+        Fight.game_speed = Fight.game_speed or Script.SetPlaySpeed
+        function Script.SetPlaySpeed(speed)
+            if speed >= 1 then
+                if slowed_by == him then
+                    slowed_by = false
+                    Fight.game_speed(1)
+                end
+            elseif him and not with_others(him) then
+                slowed_by = him
+                Fight.game_speed(speed)
+            end
+        end
+        for _, name in ipairs({"OnDead", "OnDestroy"}) do
+            local ended = class[name]
+            class[name] = function(self, ...)
+                him = self
+                stop_seeing(self)
+                Script.SetPlaySpeed(1)
+                return ended(self, ...)
+            end
+        end
+        local RUNS_SLOW = {FormerStep = true, RushAttack1 = true, Battole1Rush = true, ScratichFast1 = true,
+            ScratichFast11 = true, Scratich1 = true, Scratich11 = true, TailAttack1 = true}
+        local SEES = {FormerStep = true, RushAttack1 = true}
+        local every_frame = class.OnUpdate
+        function class.OnUpdate(self, ...)
+            him = self
+            if self.mirageView and not (self.mirageComes and SEES[self:GetState()]) then
+                stop_seeing(self)
+            end
+            if slowed_by == self and not RUNS_SLOW[self:GetState()] then
+                self.gameSpeed = 1
+                Script.SetPlaySpeed(1)
+            end
+            -- He goes round on the walls unseen, and it is the state after that one that shows him. If
+            -- it is another, or the news of it came so late that it was over, he is shown here.
+            local state = self:GetState()
+            if self.mirageOnWalls and state ~= "WallNow" and state ~= "WallEnd" then
+                Entity.SetupModelFade(self.myHandle, 0, 1, 30)
+                states.WallEnd.OnEndState(self)
+            end
+            self.mirageOnWalls = state == "WallNow"
+            return every_frame(self, ...)
+        end
+        -- The others set their own animation. A guest may be told of this one from anywhere.
+        local charge = states.Battole1Rush.OnBeginState
+        function states.Battole1Rush.OnBeginState(self)
+            if network_guest(self) and self.mirageStruck ~= "Battole1Rush" then
+                start_strike(self, "Battole1Rush")
+            end
+            charge(self)
+        end
+        -- The rush that a script may ask for, the same.
+        local rush = states.RushAttack1
+        local rushes = rush.OnUpdate
+        function rush.OnUpdate(self)
+            if self.step == 0 and with_others(self) then
+                Entity.SetupModelFade(self.myHandle, 0, 0, -1)
+                self:SetEyeLight()
+                self.Speed, self.mirageComes, self.step = 0, GONE, 1
+            elseif self.step == 1 and self.mirageComes then
+                local was = self.mirageComes
+                self.mirageComes = was - Entity.GetFrameRate(self.myHandle)
+                face(self)
+                see(self, self.mirageComes)
+                if was > SEEN and self.mirageComes <= SEEN then
+                    show(self, 20)
+                end
+                if self.mirageComes <= 0 then
+                    self.mirageComes, self.step = nil, 2
+                    self:setMotion(motion(self, "037"))
+                end
+            else
+                rushes(self)
+            end
+        end
+        local rushed = rush.OnEndState
+        function rush.OnEndState(self)
+            self.mirageComes = nil
+            stop_seeing(self)
+            if self.camera ~= nil and self.camera ~= NULL_HANDLE then
+                self:DeleteAttackCamera()
+                self.cameraEndTimer = -1
+            end
+            Entity.SetupModelFade(self.myHandle, 0, 1, 3)
+            rushed(self)
+            Entity.EnableBodyColl(self.myHandle, 1)
+        end
         -- His second part starts with a scene of his room: its cameras, and where he and the
-        -- player stand in it. Here he only changes, and roars.
+        -- player stand in it. Here he only changes, and roars. The rest of its start and its end is
+        -- kept: he may come to it out of the dark, and they are what lets him be seen, aimed at and hit.
+        -- And so is what lifts the dark as he roars, in the same place of his own as the scene.
         local scene = states.NextBattleSetup
+        goes_on_in_battle(scene)
+        local starts, goes_on, ends = scene.OnBeginState, scene.OnUpdate, scene.OnEndState
+        local NO_PART_OF_THE_SCENE = 7   -- It has up to the sixth.
         function scene.OnBeginState(self)
-            Entity.ClearSpeed(self.myHandle)
-            self:OutEyeLight()
-            self:SetEyeLight2()
-            self:setMotionNoCheck("012", 1, 1)
-            self.mirageRoars = 120
+            starts(self)
+            self:setMotionNoCheck(motion(self, "012"), 1, 1)
+            self.mirageRoars, self.step = 120, NO_PART_OF_THE_SCENE
         end
         function scene.OnUpdate(self)
+            goes_on(self)
             self.mirageRoars = self.mirageRoars - Entity.GetFrameRate(self.myHandle)
             if self.mirageRoars <= 0 then
                 self:GotoState("Idling")
             end
         end
         function scene.OnEndState(self)
+            ends(self)
             self:changeTexAnim()
-            self.AttackFlag = 0
         end
+        -- And so does the last one, in which he fills the room with fog and with others like him.
+        goes_on_in_battle(states.ToPhantom)
     end,
 }
 
 Fight.bosses.b01he00 = {      -- Hades
+    waits_in = "Standby",
     attacks = {
         fire_claws = "FingernailofFire", mega_fire = "MegaFire", crossing_blades = "BladesCrossing",
         freeze = "Freeze",
@@ -264,6 +874,19 @@ Fight.bosses.b01he00 = {      -- Hades
     quiet = {"Idling", "Move", "Search", "Watching"},
     voices = 116,
     more_health = true,
+    mend = function(states)
+        -- As he falls he tells the Ice Titan, who is not in these fights.
+        for _, part in ipairs({"OnBeginState", "OnUpdate"}) do
+            local action = states.Dead[part]
+            states.Dead[part] = function(self, ...)
+                local get = EntityManager.GetEntity
+                function EntityManager.GetEntity(...)
+                    return get(...) or {}
+                end
+                return guarded(function() EntityManager.GetEntity = get end, action, self, ...)
+            end
+        end
+    end,
 }
 
 Fight.bosses.b40he00 = {      -- Zack
@@ -338,6 +961,24 @@ Fight.bosses.b01sb00 = {      -- Maleficent
     end,
 }
 
+-- The cove of the crocodile. The game knows who swims there from the ground under them, which it does
+-- not look at for the characters of the others, nor a guest's for the enemies.
+-- Which map it is the client says: the game has one number for all those of the story.
+local COVE, UNDER = 105, -0.25
+local function in_the_cove()
+    return Fight.map == COVE
+end
+local game_knows = Entity.IsSwim
+function Entity.IsSwim(body)
+    local swims = game_knows(body)
+    if swims or body == nil or body == NULL_HANDLE or body == Player.GetHandle() or not in_the_cove() then
+        return swims
+    end
+    local place = FVECTOR3.new(0, 0, 0)
+    Entity.GetLocalPos(place, body)
+    return place:gety() < UNDER
+end
+
 Fight.bosses.b01pp00 = {      -- Captain Hook
     attacks = {
         stab = "RushStab", crossed_cuts = "RushXCutting", jump_cut = "JumpCutting",
@@ -351,9 +992,32 @@ Fight.bosses.b01pp00 = {      -- Captain Hook
     mend = function(states)
         -- Below the ground of his room there is the sea, and he jumps out of it to the deck. Other
         -- maps have their ground lower, and nothing of that.
-        function states.Jump.OnBeginState() end
-        function states.Jump.OnUpdate(self)
+        local jump, sea = states.Jump, states.SinkSea
+        local leaps, lands = jump.OnBeginState, jump.OnUpdate
+        function jump.OnBeginState(self, ...)
+            return in_the_cove() and leaps(self, ...) or nil
+        end
+        function jump.OnUpdate(self, ...)
+            if in_the_cove() then
+                return lands(self, ...)
+            end
             self:GotoState("Idling")
+        end
+        -- In the water he waits for the crocodile to throw him out, and it may not be there: then he
+        -- comes out in the same way, by himself.
+        local WAITS = 5 * FRAMES
+        local falls_in, swims = sea.OnBeginState, sea.OnUpdate
+        function sea.OnBeginState(self, ...)
+            self.mirageSwims = 0
+            return falls_in(self, ...)
+        end
+        function sea.OnUpdate(self, ...)
+            swims(self, ...)
+            self.mirageSwims = self.mirageSwims + Entity.GetFrameRate(self.myHandle)
+            local other = Enemy.SearchEnemy(self.myHandle, "b02pp00", SEARCH_TYPE_NEAR)
+            if self.mirageSwims > WAITS and (other == nil or other == NULL_HANDLE) then
+                self:GotoState("FlyUp")
+            end
         end
     end,
 }
@@ -399,6 +1063,20 @@ Fight.bosses.b01ls00 = {      -- Metamorphosis
             self:GotoState(self.stack:pop(1))
         end
     end,
+    -- From half of its health on, it is out of sight for half a minute each time it takes off, and
+    -- that may start again before it ends. It says so where it chooses what to do, and a guest does
+    -- not choose: it is told of the first half, which is enough to know when each one started.
+    tells = function(self)
+        return self.predatorTimer > 900
+    end,
+    hears = function(self, started)
+        if started and (not self.mirageStarted or self.predatorTimer <= 600) then
+            self.predatorTimer, self.predatorStep = 1800, 0
+        elseif not started and self.predatorTimer > 1200 then
+            self.predatorTimer = 1
+        end
+        self.mirageStarted = started
+    end,
 }
 
 Fight.bosses.b01sw00 = {      -- The Mad Treant
@@ -422,6 +1100,349 @@ Fight.bosses.b01cd00 = {      -- The Symphony Master
     quiet = {"Idling", "Move", "Wait"},
     ready = empties_its_list,
     more_health = true,
+}
+
+-- ---- The ones that were made for their own room: they know where its walls and its furniture are,
+-- and fight nowhere else (FightPack.h and arena.py say in which).
+
+-- In the story a scene follows their end, and their scripts do nothing of it. Here they fall.
+local function falls(states, air, ground)
+    local dead = states.Dead
+    local begins, goes_on = dead.OnBeginState, dead.OnUpdate
+    function dead.OnBeginState(self, ...)
+        begins(self, ...)
+        Entity.ClearSpeed(self.myHandle)
+        Entity.EnableGravity(self.myHandle, 1)
+        Entity.EnableBgColl(self.myHandle, 1)
+        self.mirageFalls = not Entity.IsGround(self.myHandle)
+        Entity.SetMotion(self.myHandle, self.mirageFalls and air or ground)
+    end
+    function dead.OnUpdate(self, ...)
+        if self.mirageFalls and Entity.IsGround(self.myHandle) then
+            self.mirageFalls = false
+            Entity.SetMotion(self.myHandle, ground)
+        end
+        return goes_on(self, ...)
+    end
+end
+
+-- What a script does to the player of its game, for the one that the boss goes for.
+local function about_its_target(space, name)
+    local action = space[name]
+    space[name] = function(self, ...)
+        local target, own = self.targetHandle, Player.GetHandle
+        if target == nil or target == NULL_HANDLE or target == own() then
+            return action(self, ...)
+        end
+        function Player.GetHandle()
+            return target
+        end
+        return guarded(function() Player.GetHandle = own end, action, self, ...)
+    end
+end
+
+Fight.bosses.b03sb00 = {      -- Maleficent, as a dragon
+    attacks = {
+        bite = "Bite", throw = "Throwing", firaga_breath = "FiragaBreath", earthquake = "EarthShake",
+        flare_storm = "FlareStorm", flight = "Hurling",
+    },
+    quiet = {"Idling", "Idling2"},
+    idle = "Idling",
+    ready = empties_its_list,
+    more_health = true,
+    mend = function(states)
+        falls(states, 13, 14)
+        -- In the story one can stand on it while it flies. The others would not know of it.
+        local flies = states.Hurling.OnBeginState
+        function states.Hurling.OnBeginState(self, ...)
+            local ride = Entity.EnableRideColl
+            function Entity.EnableRideColl() end
+            return guarded(function() Entity.EnableRideColl = ride end, flies, self, ...)
+        end
+    end,
+}
+
+-- Of his ten faces only one is him. Each game makes the others, which nobody is told of.
+local FACES, FOUND = 10, 7
+local function faces_vanish(self)
+    for which = 0, FACES - 1 do
+        local one = self.ProliferationHandle[which]
+        if one.handle and one.handle ~= NULL_HANDLE then
+            Entity.SetMotionWithSameCheck(one.handle, 3)   -- It is gone when this one ends.
+        end
+        one.handle, one.MotRandFlag = NULL_HANDLE, 0
+    end
+end
+
+Fight.bosses.b10sw00 = {      -- The Spirit of the Magic Mirror
+    attacks = {
+        faces = "Facial_serge", giant_face = "Giganticcimpact", falling_face = "Facial_press",
+        endless_mirrors = "Infinit_Wall", fireballs = "Ninja_attack", rising_face = "Rising_press",
+    },
+    quiet = {"Idling"},
+    idle = "Idling",
+    voices = 139,
+    ready = empties_its_list,
+    more_health = true,
+    -- Somebody hit the true face, and the others are over.
+    tells = function(self)
+        return self:GetState() == "Facial_serge" and self.step == FOUND
+    end,
+    hears = function(self, found)
+        if found and self:GetState() == "Facial_serge" and self.step ~= FOUND then
+            faces_vanish(self)
+            self.step, self.WorkTime = FOUND, 180
+        end
+    end,
+    mend = function(states, class)
+        -- All of them stand round the one he goes for, and look at them; and he is the same one of
+        -- the ten for everybody.
+        local faces = states.Facial_serge
+        for _, part in ipairs({"OnBeginState", "OnUpdate"}) do
+            about_its_target(faces, part)
+        end
+        local starts, ends = faces.OnBeginState, faces.OnEndState
+        function faces.OnBeginState(self, ...)
+            starts(self, ...)
+            self.MyFacialID = self.change_count % (FACES - 2)
+        end
+        function faces.OnEndState(self, ...)
+            faces_vanish(self)
+            return ends(self, ...)
+        end
+        -- They go round, and a guest's true one is where the host's was a moment ago: the others
+        -- keep their distance from it, or it would be easy to tell.
+        local stands = class.SetCirclePosition
+        local RADIUS, APART = 15, PI * 2 / FACES
+        function class.SetCirclePosition(self, handle, ...)
+            if network_guest(self) and handle ~= self.myHandle then
+                local middle, place = FVECTOR3.new(0, 0, 0), FVECTOR3.new(0, 0, 0)
+                Entity.GetWorldPos(middle, Player.GetHandle())
+                Entity.GetWorldPos(place, self.myHandle)
+                FVECTOR3.Sub(place, place, middle)
+                place:sety(0)
+                if place:length() > RADIUS / 2 then
+                    self.mirageTurned = Math.Atan2(place:getz(), place:getx()) / APART - self.MyFacialID
+                end
+                local one = EntityManager:GetEntity(handle)
+                if one and self.mirageTurned then
+                    one.angle = one.id + self.mirageTurned
+                end
+            end
+            return stands(self, handle, ...)
+        end
+        -- He comes out of the floor in front of the camera, which is only known of one's own player.
+        local comes_out = class.SetRishingOutPos
+        function class.SetRishingOutPos(self)
+            if self.targetHandle == Player.GetHandle() then
+                return comes_out(self)
+            end
+            local BEHIND = 4
+            local camera = Camera.GetPlayerCameraPos
+            function Camera.GetPlayerCameraPos(out)
+                local turned = FVECTOR3.new(0, 0, 0)
+                Entity.GetRot(turned, self.targetHandle)
+                Entity.GetWorldPos(out, self.targetHandle)
+                out:set(out:getx() - BEHIND * Math.Sin(turned:gety()), out:gety(),
+                    out:getz() - BEHIND * Math.Cos(turned:gety()))
+            end
+            return guarded(function() Camera.GetPlayerCameraPos = camera end, comes_out, self)
+        end
+        -- He sinks into the floor at the end, as he does to go somewhere else.
+        local dies = states.Dead.OnBeginState
+        function states.Dead.OnBeginState(self, ...)
+            dies(self, ...)
+            Entity.ClearSpeed(self.myHandle)
+            self:setWallFlag(6)
+            self:setFacialFlag(0)
+            self:AuraControler(2)
+            self.srcScale, self.dstScale, self.scaleTimer, self.exec = self.scale, 1, 30, false
+            Entity.EnableGravity(self.myHandle, 1)
+            Entity.EnableBgColl(self.myHandle, 1)
+            Entity.SetMotion(self.myHandle, 8)
+        end
+    end,
+}
+
+-- Where Lucifer climbs, as its script numbers it, and how it jumps there.
+local SHELVES = {1, 22, 33, 4, 5, 6, 2, 3}
+local JUMPS = {   -- Gravity, strength, speed and from how far.
+    [1] = {0.075, 1.2, 15, 11}, [22] = {0.1, 1.2, 10, 12}, [33] = {0.075, 1.2, 10, 9},
+    [4] = {0.075, 1.3, 15, 9}, [5] = {0.075, 1.3, 15, 12}, [6] = {0.075, 1.3, 15, 12},
+}
+local function shelf_number(self)
+    for number, shelf in ipairs(SHELVES) do
+        if shelf == self.Workstand_ID then
+            return number
+        end
+    end
+    return 0
+end
+
+Fight.bosses.b20cd00 = {      -- Lucifer
+    attacks = {
+        spin = "SpinAttack", big_spin = "SpinAttackEx", swipe = "Approach_attack", charge = "Rushattack",
+    },
+    quiet = {"Idling", "Move_Walk", "Move_Run"},
+    idle = "Idling",
+    voices = 120,
+    ready = empties_its_list,
+    more_health = true,
+    mend = function(states, class)
+        about_its_target(class, "CheckPlayerEnshrining")
+        about_its_target(class, "CheckWorkstand_Rest")
+        -- Ventus can hang on to it with a command that only its own mission has.
+        local hit = class.OnDamage
+        function class.OnDamage(self, ...)
+            self.RodeoInAttackFlag = 0
+            return hit(self, ...)
+        end
+        -- To which place it goes is by chance, and it has gone wherever a guest's had not been told of.
+        -- The number goes with that of its states (counts_marks).
+        local chooses = class.SelectWorkstand
+        function class.SelectWorkstand(self, ...)
+            if not network_guest(self) then
+                return chooses(self, ...)
+            end
+        end
+        for _, state in pairs(states) do
+            local begins = state.OnBeginState
+            function state.OnBeginState(self, ...)
+                if not network_guest(self) then
+                    self.mirageMarks = shelf_number(self)
+                    return begins(self, ...)
+                end
+                local shelf = SHELVES[self.mirageToldMarks or 0] or
+                    (self.Workstand_ID ~= 0 and self.Workstand_ID) or SHELVES[1]
+                local jump = JUMPS[shelf]
+                self.Workstand_ID = shelf
+                if jump then
+                    self.JumpTime, self.JumpMax = 0, 5
+                    self.Gravity, self.JumpPow, self.JumpSpeedRate, self.WorkstandDist = unpack(jump)
+                end
+                return begins(self, ...)
+            end
+        end
+    end,
+}
+
+-- The one that goes round Captain Hook. It bites who swims, as far from the middle as the water goes.
+local NEAREST, FARTHEST = 10 ^ 2, 20 ^ 2
+local function who_swims(self, captain)
+    local middle, best, far = FVECTOR3.new(0, 0, 0), NULL_HANDLE, nil
+    for _, player in ipairs({Player.GetPlayers()}) do
+        if player ~= 0 and player ~= NULL_HANDLE and Entity.IsSwim(player) then
+            local out = Entity.CalcDistanceXZSq(player, middle)
+            local away = Entity.CalcDistanceXZSq(self.myHandle, player)
+            if out >= NEAREST and out <= FARTHEST and (far == nil or away < far) then
+                best, far = player, away
+            end
+        end
+    end
+    return captain ~= nil and captain ~= NULL_HANDLE and Entity.IsSwim(captain) and captain or best
+end
+
+Fight.bosses.b02pp00 = {      -- The Crocodile
+    attacks = {bite = "Bite"},
+    quiet = {"Swim", "Idling"},
+    idle = "Swim",
+    mend = function(states, class)
+        function class.GetTargetBite(self)
+            return who_swims(self, Enemy.SearchEnemy(self.myHandle, "b01pp00", SEARCH_TYPE_NEAR))
+        end
+        -- It sinks, waits for a good moment and comes up under them: when that is, a guest is told with
+        -- the number of its states (counts_marks), and where, with its place.
+        local bite, SINKS, WAITS, BITES, FADES = states.Bite, 1, 2, 4, 30
+        local begins, goes_on = bite.OnBeginState, bite.OnUpdate
+        function bite.OnBeginState(self, ...)
+            self.mirageBites, self.mirageAfter = self.mirageToldMarks or 0, 0
+            return begins(self, ...)
+        end
+        function bite.OnUpdate(self, ...)
+            if not network_guest(self) then
+                local before = self.step
+                goes_on(self, ...)
+                if before ~= BITES and self.step == BITES then
+                    self.mirageMarks = (self.mirageMarks or 0) % 99 + 1
+                end
+                return
+            end
+            if (self.mirageToldMarks or 0) ~= self.mirageBites then
+                self.mirageBites, self.mirageAfter, self.step = self.mirageToldMarks, 0, BITES
+                self.myPos:set(0, 0, 0)
+                Entity.SetDispOffset(self.myHandle, self.myPos)
+                Entity.SetMotion(self.myHandle, "300")
+                Entity.SetAlpha(self.myHandle, 1)
+            elseif self.step < SINKS then
+                goes_on(self, ...)
+            elseif self.step == SINKS then
+                goes_on(self, ...)
+                self.step = self.step > SINKS and WAITS or self.step
+            elseif self.step == BITES and Entity.IsMotionEnd(self.myHandle) then
+                -- It goes down again, and the host says in a moment whether it is done.
+                self.mirageAfter = self.mirageAfter + Entity.GetFrameRate(self.myHandle)
+                if self.mirageAfter > FADES / 2 then
+                    self.step = SINKS
+                    Entity.SetTimer(self.myHandle, FADES)
+                    Entity.SetupModelFade(self.myHandle, 1, 0, FADES)
+                end
+            end
+        end
+    end,
+}
+
+Fight.bosses.b20ls00 = {      -- Experiment 221
+    attacks = {
+        shock = "Electroshock", lightning = "Lightning", discharge = "ElectricalDischarge",
+        electric_ball = "ElectricBall", blasters = "BlasterMode",
+    },
+    quiet = {"AirMove", "Wander"},
+    idle = "AirMove",
+    voices = 142,
+    ready = function(self)
+        self.stack:clear()
+        self.stack:push("AirMove")
+        self.stack:push("StartAirMove")
+    end,
+    more_health = true,
+    mend = function(states, class)
+        falls(states, 12, 14)
+        -- These two are for the floor: from the air it comes down first.
+        for _, name in ipairs({"Electroshock", "ElectricalDischarge"}) do
+            local state = states[name]
+            local begins = state.OnBeginState
+            function state.OnBeginState(self, ...)
+                Entity.EnableGravity(self.myHandle, 1)
+                return begins(self, ...)
+            end
+        end
+        -- While it is in the blasters nobody sees it or can hit it. That ended with its last step,
+        -- which a guest may not get to; and the blasters would go on without it.
+        local inside = states.BlasterMode
+        local comes_out = inside.OnEndState
+        function inside.OnEndState(self, ...)
+            comes_out(self, ...)
+            Entity.EnableDamageColl(self.myHandle, 1)
+            Entity.EnableLockonAndShooton(self.myHandle, 1)
+            Entity.EnableBodyColl(self.myHandle, 1)
+            for _, blaster in ipairs(self.blaster) do
+                local state = blaster:GetState()
+                if not network_guest(blaster) and (state == "Idling" or state == "TenShot" or state == "Attack") then
+                    blaster:GotoState("Wait")
+                end
+            end
+        end
+        -- The two are in this script too, each with states of its own.
+        local init = class.OnInit
+        function class.OnInit(self, ...)
+            init(self, ...)
+            local kind = getmetatable(self.blaster[1]).__index
+            if not rawget(kind, "mirageFollows") then
+                rawset(kind, "mirageFollows", true)
+                follow_host(kind)
+            end
+        end
+    end,
 }
 
 -- What the mod mends in his own script, for a copy of him with another name.
@@ -563,23 +1584,6 @@ local function from_there(home)
     return list
 end
 
--- Puts them there, or back.
-local function swap(list)
-    for _, one in ipairs(list) do
-        local space, name = one[1], one[2]
-        space[name], one[3] = one[3], space[name]
-    end
-end
-
-local function guarded(after, ...)
-    local results = {pcall(...)}
-    after()
-    if not results[1] then
-        error(results[2], 0)
-    end
-    return unpack(results, 2)
-end
-
 -- Its home, and what it does in its room's own places, from there. And what it makes that is only
 -- for its own fight, left out.
 local function give_home(known, class)
@@ -676,22 +1680,103 @@ local function undo(me, what)
     end
 end
 
+-- ---- In step with the host's.
+-- The news say in which move the boss is, not how far. A blow stops him for a moment in one game
+-- and not in another, and then a guest's vanished late, came to sight where he had been and leapt
+-- from there to whoever he was striking. So he counts the marks of his move (each animation, and
+-- where he vanishes and appears), the host's count goes with that of his states (GetChangeCount,
+-- GotoStateIndex), and a guest's waits at a mark for the host's or hurries to where that one is.
+-- With them goes one more thing that a boss tells of himself, with yes or no (tells, hears).
+local MARK, MOST_MARKS, TOLD = 65536, 99, 100    -- (The game's numbers are exact up to 16777216.)
+local MARK_SECONDS = 0.6
+
+local function behind(me)
+    local body = me.body
+    return me.marks ~= nil and not me.alone and body.mirageTold == body.change_count and
+        body.mirageToldMarks > me.marks
+end
+
+local function mark(me)
+    if not me.marks or not coroutine.running() then
+        return
+    end
+    local body = me.body
+    me.marks = me.marks + 1
+    body.mirageMarks = me.marks < MOST_MARKS and me.marks or MOST_MARKS
+    if is_host(body) or me.alone or me.marks > MOST_MARKS then
+        return
+    end
+    local left = MARK_SECONDS * FRAMES
+    while not (body.mirageTold == body.change_count and body.mirageToldMarks >= me.marks) do
+        left = left - me.frames
+        if left <= 0 or (me.doubts or 0) > 1 then   -- His move is another, or his game counts none.
+            me.alone, me.doubts = true, (me.doubts or 0) + 1
+            return
+        end
+        coroutine.yield()
+    end
+end
+
+-- Braig and Hades can be aimed at from when they see that the battle started. Where the host's
+-- started a moment before, the news took a guest's out of there first, and he never could be.
+local function can_be_aimed_at(class, waits)
+    local state = class.states[waits]
+    local ends = state and state.OnEndState
+    if state then
+        function state.OnEndState(self, ...)
+            Entity.EnableLockonAndShooton(self.myHandle, 1)
+            return ends and ends(self, ...)
+        end
+    end
+end
+
+local function counts_marks(class, known)
+    local count, follow = class.GetChangeCount, class.GotoStateIndex
+    if not count or not follow then
+        return
+    end
+    function class.GetChangeCount(self)
+        if not is_host(self) then
+            return count(self)
+        end
+        local marks = (self.mirageMarks or 0) + (known.tells and known.tells(self) and TOLD or 0)
+        return count(self) + marks * MARK
+    end
+    function class.GotoStateIndex(self, index, told)
+        self.mirageTold = told % MARK
+        local marks = (told - self.mirageTold) / MARK
+        if known.hears then
+            known.hears(self, marks >= TOLD)
+        end
+        marks = marks % TOLD
+        self.mirageToldMarks = marks
+        local me = rawget(self, "mirageMe")
+        if me and marks > 0 then
+            me.doubts = 0
+        end
+        return follow(self, index, self.mirageTold)
+    end
+end
+
 -- ---- Time.
 
 -- me:wait(1.5): the boss goes on as it is for that many seconds.
 function Me:wait(seconds)
     local left = seconds * FRAMES
-    repeat
+    while not behind(self) do
         left = left - self.frames
         coroutine.yield()
-    until left <= 0
+        if left <= 0 then
+            return
+        end
+    end
 end
 
 -- me:repeat_for(2, function() me:face_player(3) end): does it all the time for so many
 -- seconds. If the function returns true, it stops there.
 function Me:repeat_for(seconds, action)
     local left = seconds * FRAMES
-    while left > 0 do
+    while left > 0 and not behind(self) do
         if action() then
             return true
         end
@@ -713,6 +1798,7 @@ function Me:play(name, speed)
     if type(motion) ~= "number" or motion < 0 then
         error('there is no animation "' .. tostring(name) .. '"', 2)
     end
+    mark(self)
     Entity.SetMotion(self.handle, motion)
     if self.playing_speed ~= (speed or 1) then
         self.playing_speed = speed or 1
@@ -738,9 +1824,12 @@ function Me:stay_put(yes)
 end
 
 function Me:wait_animation()
-    repeat
+    while not behind(self) do
         coroutine.yield()
-    until Entity.IsMotionEnd(self.handle)
+        if Entity.IsMotionEnd(self.handle) then
+            return
+        end
+    end
 end
 
 function Me:play_and_wait(name, speed)
@@ -750,9 +1839,12 @@ end
 
 -- me:wait_frame(26): until the animation gets there, to strike or shoot at the right moment.
 function Me:wait_frame(frame)
-    repeat
+    while not behind(self) do
         coroutine.yield()
-    until Entity.GetMotionNowFrame(self.handle) >= frame or Entity.IsMotionEnd(self.handle)
+        if Entity.GetMotionNowFrame(self.handle) >= frame or Entity.IsMotionEnd(self.handle) then
+            return
+        end
+    end
 end
 
 -- ---- Where things are. Distances are in the game's metres: a character is under two tall.
@@ -855,6 +1947,7 @@ local function on_the_floor(from_x, from_z, x, y, z)
 end
 
 local function put(me, x, y, z)
+    mark(me)   -- (A guest's is where the host's row says: in the one that brings this.)
     local center_x, center_y, center_z = me:player_position()
     local floor = on_the_floor(center_x, center_z, x, y or center_y, z)
     Entity.SetLocalPos(me.handle, floor)
@@ -910,6 +2003,7 @@ function Me:vanish(seconds)
     if self.undo.vanished then
         return
     end
+    mark(self)
     solid(self, false)
     fade(self, 1, 0, seconds or 0.15)
     until_the_end(self, "vanished", function()
@@ -1313,7 +2407,7 @@ local function clean(me)
         undo(me, what)
     end
     tend(me, "move")
-    me.thread = nil
+    me.thread, me.marks, me.body.mirageMarks = nil, nil, 0
 end
 
 local start, state_of   -- Below.
@@ -1325,6 +2419,7 @@ local function move_state(boss, name, action)
             body.targetHandle = Enemy.SearchAttackEntity(body.myHandle, SEARCH_TYPE_NEAR)
             local me = actor(boss, body)
             me.thread, me.next_move, me.has_played = coroutine.create(action), nil, false
+            me.marks, me.alone, body.mirageMarks = 0, false, 0
             me.dice = ((body.change_count or 0) * 257 + 13) % 65537
             luck(me)
             luck(me)
@@ -1854,7 +2949,8 @@ local function what_is_known(boss, class)
     boss.voices = boss.voices or known.voices
     boss.known = {attacks = known.attacks or {}, answers = known.answers or {}, idle = boss.idle,
         quiet = known.quiet or {"Idling"}, parts = known.parts or {}, ready = known.ready,
-        more_health = known.more_health}
+        more_health = known.more_health, tells = known.tells, hears = known.hears,
+        waits_in = known.waits_in}
     for _, kind in ipairs({"motions", "shots"}) do
         for name, value in pairs(known[kind] or {}) do
             if boss[kind][name] == nil then
@@ -1867,8 +2963,89 @@ local function what_is_known(boss, class)
     end
 end
 
+-- The normal enemies that were made for the story, each by a state that only it has: Jellyshade,
+-- Prize Pod, Blobmob, Shadow, Neoshadow and Darkball. The others were made for the Arena, they
+-- know about other players already, and the same goes for a copy of each.
+local FOR_ONE_PLAYER = {"PoisonPowder", "Evade", "NewJerry", "JumpScratch", "ZigzagStep", "Ranbu"}
+local function needs_nothing(boss, class)
+    if string.sub(boss.name, 1, 1) ~= "m" then
+        return false
+    end
+    for _, state in ipairs(FOR_ONE_PLAYER) do
+        if class.states and class.states[state] then
+            return false
+        end
+    end
+    return true
+end
+
+-- The Shadow and the Neoshadow sink into the floor, come to the player like that and rise to
+-- strike. Each game chose by itself when to rise, and the news of the blow found a guest's still
+-- flat, which it then was for as long as it took to sink again; or it stood there, up already, while
+-- the host's was still coming. A guest's rises when the host's does, and nothing leaves it flat.
+local function rises_with_the_host(class)
+    local RISES_IN = 10
+    local sunk, comes = class.states.ShadowMove, class.UpdateShadowMove
+    if sunk == nil or comes == nil or class.SetupShadow == nil then
+        return
+    end
+    function class.UpdateShadowMove(self)
+        local not_there_yet = comes(self)
+        return not_there_yet or network_guest(self)
+    end
+    local ends = sunk.OnEndState
+    function sunk.OnEndState(self)
+        ends(self)
+        local from, to = self.srcScale:gety(), self.dstScale:gety()
+        if to < 1 then
+            self:SetupShadow(to + (from - to) * self.scaleTimer / self.scaleTime, 1, RISES_IN)
+        end
+    end
+end
+
+-- The Darkball is gone for good when the one it goes for is far away. Here it is there to be
+-- beaten: it comes to them instead, turned into darkness, as it does when they are closer. Nobody
+-- sees it or can hit it then, until it strikes; and if it is told to do something else before, as
+-- when they fall, it comes out of it first.
+local function comes_in_the_dark(class)
+    local dark, strikes = class.states.DarkCnage, class.states.DarkAttack
+    if class.states.AttackSelect == nil or dark == nil or strikes == nil then
+        return
+    end
+    local STAYS = {DarkCnage = true, DarkMove = true, DarkAttack = true, Disappear = true, Dead = true}
+    for name, state in pairs(class.states) do
+        if type(state) == "table" and state.OnBeginState and not STAYS[name] then
+            local starts = state.OnBeginState
+            function state.OnBeginState(self, ...)
+                if self.mirageDark then
+                    strikes.OnEndState(self)   -- All it needs to be hit again.
+                    Entity.SetupModelFade(self.myHandle, 0, 1, 10)
+                    self.mirageDark = nil
+                end
+                starts(self, ...)
+            end
+        end
+    end
+    local turns, comes_out = dark.OnEndState, strikes.OnBeginState
+    function dark.OnEndState(self, ...)
+        turns(self, ...)
+        self.mirageDark = true
+    end
+    function strikes.OnBeginState(self, ...)
+        self.mirageDark = nil
+        comes_out(self, ...)
+    end
+    local goto_state = class.GotoState
+    function class.GotoState(self, name, ...)
+        if name == "Disappear" and self:GetState() == "AttackSelect" then
+            name = "DarkCnage"
+        end
+        return goto_state(self, name, ...)
+    end
+end
+
 local function prepare(boss, class)
-    if rawget(class, "mirageFight") then
+    if rawget(class, "mirageFight") or needs_nothing(boss, class) then
         return
     end
     rawset(class, "mirageFight", true)
@@ -1884,22 +3061,36 @@ local function prepare(boss, class)
     hold_when_lost(class, boss.idle)
     answer_guests(class)
     follow_host(class)
+    counts_marks(class, boss.known)
+    can_be_aimed_at(class, boss.known.waits_in)
+    rises_with_the_host(class)
+    comes_in_the_dark(class)
     take_over(boss, class)
     take_part(boss, class)
 end
 
 -- ---------------------------------------------------------------------------------------
--- The client calls these two around the boss's own script.
+-- The client calls these two around the boss's own script. Where two bosses of the fight have the
+-- same one, it opens both before it and closes both after it, the last one first.
 -- ---------------------------------------------------------------------------------------
 local register = EntityFactory.Add
-local current
+local opened = {}
+local has_its_own = {}   -- The names whose own script has been run.
 
-function Fight.open(name, file)
-    local boss = new_boss(name, file)
-    current = boss
+function Fight.open(name, file, map)
+    Fight.map = map
+    local boss, before = new_boss(name, file), EntityFactory.Add
+    opened[#opened + 1] = boss
+    has_its_own[name] = true
     function EntityFactory.Add(factory, entity, create)
+        -- The first one to give a name keeps it, and each round runs the scripts again: what a boss
+        -- makes would be of the script of the round before, which knows nothing of this one. And
+        -- Terra-Xehanort's gives the name of his last form too, which has a script of its own.
+        if entity == name or not has_its_own[entity] then
+            factory[entity] = nil
+        end
         if entity ~= name then
-            return register(factory, entity, create)
+            return before(factory, entity, create)
         end
         boss.has_script = true
         return register(factory, entity, function(...)
@@ -1917,7 +3108,7 @@ end
 -- plays: {{60, "combo"}, ...}, what the scene has it do and in which frame; and true after it, if
 -- it goes where that takes it. effects: the file of each of the fight's, by its name.
 function Fight.close(script, plays, effects)
-    local boss = current
+    local boss = table.remove(opened)
     EntityFactory.Add = register
     if script and script ~= "" then
         local chunk, problem = loadstring(script, "=" .. boss.file)

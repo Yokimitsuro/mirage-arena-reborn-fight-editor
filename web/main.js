@@ -3,9 +3,10 @@ import { endingOf, filesOf } from "./core/files.js";
 import { server, takeKey } from "./core/server.js";
 import { store } from "./core/store.js";
 import { aboutMod } from "./pages/about.js";
-import { newBoss } from "./pages/boss/new.js";
-import { ownBoss } from "./pages/boss/own.js";
+import { newBoss, newEnemy } from "./pages/boss/new.js";
+import { ownBoss, ownEnemy } from "./pages/boss/own.js";
 import { effectEditor } from "./pages/effect/index.js";
+import { fightAdvice } from "./pages/fight/advice.js";
 import { fightEditor } from "./pages/fight/index.js";
 import { finishPage } from "./pages/finish.js";
 import { newMap } from "./pages/map/new.js";
@@ -24,8 +25,11 @@ import { setLanguage, t } from "./words/words.js";
 
 // Each gives {element} and, if it needs them, heard(what, name): store.js has changed, and end(): it goes away.
 const EDITORS = { ".txt": fightEditor, ".scene": sceneEditor, ".effect": effectEditor, ".walls": wallsEditor, ".lua": scriptEditor };
-const PAGES = { about: aboutMod, finish: finishPage, "new walls": newWalls, "new boss": newBoss, "new map": newMap };
-const OF_THE_MOD = { boss: ownBoss, map: ownMap };
+const PAGES = {
+  about: aboutMod, finish: finishPage, "new walls": newWalls, "new boss": newBoss, "new enemy": newEnemy, "new map": newMap,
+};
+const OF_THE_MOD = { boss: ownBoss, enemy: ownEnemy, map: ownMap };
+const ALSO_WRONG = { ".lua": scriptWrongs, ".txt": fightAdvice };
 
 const page = document.getElementById("page");
 let open = null;                           // The one that is shown.
@@ -95,7 +99,7 @@ async function begin() {
   setLanguage(navigator.language);
   if (!takeKey()) return void fill(page, h("p.bad", t("openItAgain")));
   shownBy(show);
-  store.alsoWrong = name => endingOf(name) === ".lua" ? scriptWrongs(name) : [];
+  store.alsoWrong = name => ALSO_WRONG[endingOf(name)]?.(name) ?? [];
   store.listen(changed);
   addEventListener("keydown", pressed);
   addEventListener("beforeunload", leaving);

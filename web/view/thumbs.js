@@ -14,6 +14,7 @@ const STANDING = { b82: "b85" };           // He starts as his glider, and he is
 const IN_PIECES = ["b71"];                 // The game puts him together in the fight: its picture has him whole.
 // Who the game has no picture of is dark with a red edge, which is how the mod has them.
 const EDGE = 3, EDGE_STEPS = 16, RED = "#ff1a1a", DARK = "#050305", HOW_DARK = 0.88;
+const GLASS = 0.35;                        // From here on, how solid something is does not matter: it is part of the figure.
 
 // ---- as pieces of the page
 
@@ -110,12 +111,26 @@ function copied(canvas) {
   pen.drawImage(canvas, 0, 0);
   return copy;
 }
-async function darkened(address) {
+// With what is of glass as solid as the rest: or the red of the edge would be seen through it.
+async function solid(address) {
   const image = Object.assign(new Image(), { src: address });
   await image.decode();
+  const [canvas, pen] = blank(SIDE, SIDE);
+  pen.drawImage(image, 0, 0);
+  const all = pen.getImageData(0, 0, SIDE, SIDE), { data } = all;
+  for (let i = 0; i < data.length; i += 4) {
+    const had = data[i + 3] / 255, now = Math.min(1, had / GLASS);
+    for (let k = 0; k < 3; k++) data[i + k] *= now ? had / now : 0;
+    data[i + 3] = 255 * now;
+  }
+  pen.putImageData(all, 0, 0);
+  return canvas;
+}
+async function darkened(address) {
+  const figure = await solid(address);
   const filled = (color, share) => {       // The same shape, of that color.
     const [canvas, pen] = blank(SIDE, SIDE);
-    pen.drawImage(image, 0, 0);
+    pen.drawImage(figure, 0, 0);
     Object.assign(pen, { globalCompositeOperation: "source-atop", globalAlpha: share, fillStyle: color });
     pen.fillRect(0, 0, SIDE, SIDE);
     return canvas;

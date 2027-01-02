@@ -15,7 +15,7 @@ It is one program for Windows 10 and 11, and there is nothing to install.
    - the files extracted from Birth by Sleep (the folder that has `arc` and `lua`; many mod managers can extract them), and
    - the game's own `Image/dt` folder.
 
-The second step is what lets you see the maps and the characters, and make bosses and maps of your own. Without it you can still make fights with what the Arena already has. The editor only reads those two folders.
+The second step is what lets you see the maps and the characters, and make bosses, enemies and maps of your own. Without it you can still make fights with what the Arena already has. The editor only reads those two folders.
 
 It is in English and Spanish. Everything stays in your computer: what it remembers is in `%LOCALAPPDATA%\Mirage Arena Fight Editor`, or in a `settings.json` beside the program if you put one there.
 
@@ -31,13 +31,14 @@ Players who do not have your mod see the room, but they need it to come in.
 
 | Without code | |
 |---|---|
-| Fights | Name in six languages, level, stars, Arena Level, music, pictures, up to nine rounds |
-| Who comes out | Nearly sixty enemies and bosses of the game, also the secret ones and those of the story |
-| Scenes | How a boss comes in: cameras you place by moving the view, animations, effects, sounds, music |
+| Fights | Name in six languages, level, stars, Arena Level, pictures, up to nine rounds, each one in the same place or in another |
+| Music | The game's songs by their names, to listen to before you choose, or an Ogg Vorbis file of your own (an MP3 is turned into one if you have ffmpeg). One for the whole fight, for its boss or for a round |
+| Who comes out | Nearly seventy enemies and bosses of the game, also the secret ones and those of the story. The ones that need their own room fight there, and only there |
+| Scenes | How a boss comes in: the game's own scene, or one of yours with cameras you place by moving the view, animations, effects, sounds and music |
 | Effects | Layers made of your own PNGs, seen as you change them on a character or a map |
 | Walls | Which ones show an effect when somebody runs into them |
 | Maps | Any place of the game, with the fight where you click |
-| Bosses | A copy of one with another name, for you to change its looks |
+| Bosses and enemies | A copy of one with another name, for you to change its looks |
 
 How a boss fights is a short **script**. His health, his pauses and how often he does each thing are sliders. The rest you write, with every word explained beside it, the mistakes marked, and his animations there to look at.
 
@@ -48,7 +49,7 @@ Everything is kept in plain text files that you can also edit by hand: each page
 | | |
 |---|---|
 | Steam, Epic Games | With your mod manager, like any other mod |
-| Switch, Switch 2 | Copy its `atmosphere` or `kaihen` folder to the SD card. If the fight brings its own boss, map or pictures, use a mod manager for the console instead: the editor tells you which |
+| Switch, Switch 2 | Copy its `atmosphere` or `kaihen` folder to the SD card. If the fight brings its own boss, enemy, map, song or pictures, use a mod manager for the console instead: the editor tells you which |
 
 Everybody in the room needs Mirage Arena Reborn and the same version of the fight.
 
