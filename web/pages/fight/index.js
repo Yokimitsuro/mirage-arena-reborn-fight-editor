@@ -87,8 +87,8 @@ function maps(fight, text) {
   }));
   const card = own => ([name, code]) => {
     const number = Number(code), chosen = now?.number === number;
-    return h(`button.card.map${chosen ? ".chosen" : ""}`, { type: "button", onclick: () => change(name), "aria-pressed": chosen },
-      place({ name, number, own }), h("span", name));
+    const given = { type: "button", onclick: () => change(name), "aria-pressed": chosen };
+    return h(`button.card.map${chosen ? ".chosen" : ""}`, given, place({ name, number, own }), h("span", name));
   };
   const newOne = h("button.card.map.new", { type: "button", onclick: () => go("new map") }, h("span.plus", "+"), h("span", t("ownMap")));
   const ofTheGame = { ...store.tables.maps, ...(room ? { [now.name]: now.number } : {}) };

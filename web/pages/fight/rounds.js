@@ -10,7 +10,8 @@ import { asOptions, button, field, h, section, select } from "../../ui/elements.
 import { figure } from "../../view/thumbs.js";
 import { t } from "../../words/words.js";
 import { addRoundOf, bossAtHome, putAtHome } from "./at-home.js";
-import { fighterOf, inRoom, pickFighter } from "./fighters.js";
+import { fighterOf, inRoom } from "./fighters.js";
+import { pickFighter } from "./pick.js";
 import { songChoice } from "./songs.js";
 
 const totalOf = group => group.reduce((sum, one) => sum + one.count, 0);
@@ -135,7 +136,8 @@ function placeOf(fight, text, round, index) {
 }
 
 function songOf(fight, text, { own, groups }, index) {
-  const usual = [["", groups.flat().some(one => isBoss(fighterOf(one))) ? t("musicAsBoss") : t("musicAsFight")], ["map", t("musicOfMap")]];
+  const hasBoss = groups.flat().some(one => isBoss(fighterOf(one)));
+  const usual = [["", t(hasBoss ? "musicAsBoss" : "musicAsFight")], ["map", t("musicOfMap")]];
   const set = song => fight.change(text => setOfRound(text, index, "round music", song));
   return field(t("roundMusic"), songChoice(fight, text, own["round music"]?.value ?? "", usual, set), t("roundMusicHelp"));
 }

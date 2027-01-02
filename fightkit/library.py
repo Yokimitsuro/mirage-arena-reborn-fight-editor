@@ -1,18 +1,28 @@
-"""What Library.lua tells of each boss: what a script can ask of him."""
+"""What a boss's script is written with, Library.lua and its parts, and what it tells of each boss: what a script can
+ask of him."""
+import functools
 import pathlib
 import re
 
 from arena import SAME_SCRIPT
 
-LIBRARY = pathlib.Path(__file__).resolve().parent / "Library.lua"
+FOLDER = pathlib.Path(__file__).resolve().parent
+PART = re.compile(r"(?m)^--@part (\S+)$")      # A file of the folder lua, in that place.
 KINDS = ("attacks", "answers", "shots", "motions")
 NO_MOVES = {kind: [] for kind in KINDS}
 
 
+@functools.lru_cache(maxsize=None)
+def whole():
+    """All of it in one text, as the game runs it."""
+    def read(part):
+        return (FOLDER / "lua" / f"{part[1]}.lua").read_text(encoding="utf-8").rstrip("\n")
+    return PART.sub(read, (FOLDER / "Library.lua").read_text(encoding="utf-8"))
+
+
 def profile_of(code):
     """What it says of him. Nothing, if it does not know him."""
-    text, code = LIBRARY.read_text(encoding="utf-8"), SAME_SCRIPT.get(code, code)
-    found = re.search(rf"(?ms)^Fight\.bosses\.{code} = \{{(.*?)^\}}", text)
+    found = re.search(rf"(?ms)^Fight\.bosses\.{SAME_SCRIPT.get(code, code)} = \{{(.*?)^\}}", whole())
     return found[1] if found else ""
 
 

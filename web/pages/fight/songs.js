@@ -18,12 +18,14 @@ export function songs(fight, text) {
 
 // The controls to choose one. usual: [[value, text]] of what there is without one. set(value)
 export function songChoice(fight, text, value, usual, set) {
-  const { songs: known } = store.tables, isUsual = usual.some(([one]) => one === value), song = isUsual ? null : songOf(text, value);
+  const { songs: known } = store.tables;
+  const isUsual = usual.some(([one]) => one === value), song = isUsual ? null : songOf(text, value);
   const options = { [t("usual")]: usual, [t("songsOwn")]: songsOwn(text) };
   for (const [where, titles] of Object.entries(known)) options[t(`songs_${where}`)] = asOptions(Object.keys(titles));
   options[t("musicOf")] = asOptions(songsOfBosses());
   // One that the game does not know by a title: another mod's, by its number, or a mistake.
-  if (!isUsual && !song) options[t("usual")] = [...usual, [value, /^\d+$/.test(value) ? t("songNumber", { number: value }) : value]];
+  const other = /^\d+$/.test(value) ? t("songNumber", { number: value }) : value;
+  if (!isUsual && !song) options[t("usual")] = [...usual, [value, other]];
   const change = now => {
     silence();
     set(now);

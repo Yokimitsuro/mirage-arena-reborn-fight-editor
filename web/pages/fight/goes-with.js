@@ -38,7 +38,8 @@ function howTheyComeIn(fight, text) {
   const canGoWithout = !withScene && staged.some(isBoss);
   return section(t("howTheyComeIn"), h("p.quiet", t("howTheyComeInHelp")),
     lacking ? h("p.advice", t("bossWithoutScene", { boss: lacking.name })) : null,
-    (withScene ? [withScene] : staged).map(who => fileRow(fight, text, "scene", who, isPresented(who) ? t("hisScene") : t("noScene"))),
+    (withScene ? [withScene] : staged).map(who =>
+      fileRow(fight, text, "scene", who, isPresented(who) ? t("hisScene") : t("noScene"))),
     canGoWithout
       ? check(t("withoutScene"), text.get("scene") === "no", fight.again(yes => fight.set("scene", yes ? "no" : "")))
       : null);

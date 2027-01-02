@@ -60,7 +60,7 @@ With Python 3.8 or later, `python editor.py` opens the editor in your browser, o
 - `editor.py` and `desk/`: a small local server, only Python's standard library. It answers only to this computer and only to the page that it opened. `desk/desk.py` has all that the page can ask for.
 - `web/`: the page, without dependencies nor a build step. `core/` has what is open and its changes, `formats/` the texts of a fight, `game/` the game's own files, `view/` the drawing in 3D, `pages/` a page for each kind of text, `shell/` and `ui/` what is around them, and `words/` the languages.
 - `windows/`: the program. It shows the page in a window of its own, and has Python and the editor inside.
-- `fightkit/`: a copy of FightKit, which decides what a fight can have and writes the mod. It is kept in the mod's source; `python tools/update_fightkit.py <its folder>` brings the latest one. It works from the command line too.
+- `fightkit/`: a copy of FightKit, which decides what a fight can have and writes the mod. It is kept in the mod's source; `python tools/update_fightkit.py <its folder>` brings the latest one. It works from the command line too. `Library.lua` and its parts, in `lua/`, are what the scripts of the bosses are written with.
 - Tests: `python -m unittest discover tests` and `node --test`.
 
 `python tools/build_exe.py` makes `dist/Mirage-Arena-Fight-Editor.exe`. It needs Windows, Python from [python.org](https://www.python.org/downloads/windows/) and [Rust](https://rustup.rs).

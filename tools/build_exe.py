@@ -17,7 +17,7 @@ WINDOWS, DIST = ROOT / "windows", ROOT / "dist"
 NAME = "Mirage-Arena-Fight-Editor.exe"
 TARGET = "x86_64-pc-windows-msvc"
 
-EDITOR = ["editor.py", "LICENSE", "desk/**/*.py", "fightkit/*.py", "fightkit/*.lua", "web/**/*"]
+EDITOR = ["editor.py", "LICENSE", "desk/**/*.py", "fightkit/*.py", "fightkit/**/*.lua", "web/**/*"]
 
 PYTHON = pathlib.Path(sys.base_prefix)
 SHORT = f"python{sys.version_info.major}{sys.version_info.minor}"

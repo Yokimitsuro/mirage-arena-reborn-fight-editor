@@ -2,6 +2,7 @@
 copies that each console reads, and the list of files for the mod manager."""
 import re
 
+import effect_files
 import effects
 import gamefiles as files
 import pictures
@@ -140,9 +141,9 @@ def make_effects(mod, fight):
         for file in effect.files():
             need((folder / file).is_file(), f"{path.name}: {file} is not beside it")
         images = {file: (folder / file).read_bytes() for file in effect.files()}
-        made[path.stem] = name = f"e{effects.number_of(text, images)}"
+        made[path.stem] = name = f"e{effect_files.number_of(text, images)}"
         if not (mod.assets / f"kh1fx/{name}.fx").is_file():
-            data, textures = effects.written(effect, images)
+            data, textures = effect_files.written(effect, images)
             for ending, texture in textures.items():
                 mod.write(f"kh1fx/remastered/{name}.mdls/{ending}", texture)
             mod.write(f"kh1fx/{name}.fx", data)

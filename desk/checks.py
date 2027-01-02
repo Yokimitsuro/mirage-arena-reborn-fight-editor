@@ -1,6 +1,7 @@
 """What is wrong with a mod: all of it at once, and not only the first mistake."""
 import re
 
+import effect_files
 import effects
 import scenes
 import walls
@@ -47,7 +48,8 @@ def read_effect(path):
     for name in effect.files():
         need((path.parent / name).is_file(), f"{path.name}: {name} is not beside it")
     for layer in effect.layers:
-        effect.at(layer.line, lambda: effects.flat(layer, 0) if layer.faces != "camera" else effects.particles(layer, 0, -1))
+        made = (effect_files.particles, 0, -1) if layer.faces == "camera" else (effect_files.flat, 0)
+        effect.at(layer.line, lambda: made[0](layer, *made[1:]))
 
 
 READERS = {".scene": lambda path: scenes.Scene(text_of(path)), ".effect": read_effect,

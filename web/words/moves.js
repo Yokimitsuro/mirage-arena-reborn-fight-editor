@@ -1,5 +1,5 @@
 // What a script can say, for the list beside it: [what is put in the script, English, Spanish].
-// fightkit/Library.lua is where each one is.
+// fightkit/lua/me and fightkit/lua/script.lua are where each one is.
 export const GROUPS = [
   ["time", [
     ["me:wait(1)", "goes on as it is for that many seconds", "sigue como está esos segundos"],

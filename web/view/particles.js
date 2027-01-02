@@ -1,4 +1,4 @@
-// What there is of a layer of an effect at each moment: near enough to what fightkit/effects.py
+// What there is of a layer of an effect at each moment: near enough to what fightkit/effect_files.py
 // makes the game do to see it. layer: as formats/effect.js gives its meaning.
 const PLACES = 64;                         // As many as the game has, one after another.
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));

@@ -7,7 +7,7 @@ HERE = pathlib.Path(__file__).resolve().parents[1] / "fightkit"
 
 
 def files(folder):
-    return {path.name: path.read_bytes() for path in folder.iterdir() if path.suffix in (".py", ".lua")}
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.suffix in (".py", ".lua")}
 
 
 def main(source, check=False):
@@ -15,6 +15,7 @@ def main(source, check=False):
     changed = sorted(name for name in {*ours, *theirs} if ours.get(name) != theirs.get(name))
     for name in changed if not check else []:
         if name in theirs:
+            (HERE / name).parent.mkdir(parents=True, exist_ok=True)
             (HERE / name).write_bytes(theirs[name])
         else:
             (HERE / name).unlink()
