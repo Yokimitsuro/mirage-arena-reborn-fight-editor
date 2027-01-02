@@ -215,5 +215,5 @@ def write_list(mod):
     if path.exists():
         head = re.split(r"(?m)^assets:", path.read_text(encoding="utf-8"))[0].rstrip("\n") + "\n"
     listing = "".join(f"- name: {name}\n  method: copy\n  source:\n  - name: assets/{name}\n" for name in names)
-    path.write_text(f"{head}assets:\n{listing}", encoding="utf-8", newline="\n")
+    path.write_bytes(f"{head}assets:\n{listing}".encode("utf-8"))
     print(f"   mod.yml: {len(names)} files")

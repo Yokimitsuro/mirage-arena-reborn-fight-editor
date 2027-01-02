@@ -21,7 +21,7 @@ class Settings:
     def set(self, **given):
         self.kept.update(given)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.kept, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
+        self.path.write_bytes(json.dumps(self.kept, indent=2, ensure_ascii=False).encode("utf-8"))
 
     def opened(self, folder):
         recent = [folder] + [one for one in self.get("recent", []) if one != folder]

@@ -101,7 +101,7 @@ class Mod:
     def add(self, kind, name, code):
         kept = [line for line in self.name_lines() if key_and_value(line)[0] != f"{kind} {plain(name)}"]
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.names.write_text("\n".join(kept + [self.line_of(f"{kind} {name}", code)]) + "\n", encoding="utf-8", newline="\n")
+        self.names.write_bytes(("\n".join(kept + [self.line_of(f"{kind} {name}", code)]) + "\n").encode("utf-8"))
 
     def write(self, path, data):
         file = self.assets / path

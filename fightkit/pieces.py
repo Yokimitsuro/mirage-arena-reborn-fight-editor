@@ -96,6 +96,10 @@ def unpack(mod, name):
 def take_apart(mod, path, folder):
     data, textures = files.split_hd_list((mod.assets / path).read_bytes())
     entries, lines = files.read_archive(data, path), []
+    lost = [texture for texture, pixels in textures
+            if not any(entry.start <= pixels < entry.start + len(entry.data) for entry in entries)]
+    if lost:                    # Of a map of the game's, seven are: they are for what is after its end.
+        print(f"   {folder.name}: without {', '.join(lost)}, which are the HD textures of nothing in {path}")
     folder.mkdir(parents=True)
     for entry in entries:
         if not entry.data:
@@ -112,9 +116,9 @@ def take_apart(mod, path, folder):
             need(picture.is_file(), f"{picture} is missing")
             (folder / f"{entry.name}-{i}.dds").write_bytes(picture.read_bytes())
     words = ", ".join(word for word in LOADS if word != "sound")
-    (folder / CONTENTS).write_text(HELP.format(path=path, words=words) + "\n" + "\n".join(lines) + "\n",
-                                   encoding="utf-8", newline="\n")
-    print(f"   {folder.name}: {len(entries)} pieces, {len(textures)} HD textures")
+    text = HELP.format(path=path, words=words) + "\n" + "\n".join(lines) + "\n"
+    (folder / CONTENTS).write_bytes(text.encode("utf-8"))
+    print(f"   {folder.name}: {len(entries)} pieces, {len(textures) - len(lost)} HD textures")
 
 
 def found_in(name, data):
@@ -126,7 +130,12 @@ def said(entry):
     word = CALLED.get(entry.kind)
     if not word:
         return f"load {entry.kind:08x}: {entry.name}"
-    return f"{word}: {entry.name.removesuffix(ENDINGS[word]) if word in ENDINGS else entry.name}"
+    return f"{word}: {without(entry.name, ENDINGS[word]) if word in ENDINGS else entry.name}"
+
+
+def without(text, ending):
+    """(str.removesuffix is not in Python 3.8.)"""
+    return text[:-len(ending)] if text.endswith(ending) else text
 
 
 # ---- together
@@ -191,7 +200,7 @@ def read_line(line, folder, mod, game):
         where = []
     else:
         name, at, places = line.partition(" at ")
-        name, bare = name.removesuffix(" without HD"), name.endswith(" without HD")
+        name, bare = without(name, " without HD"), name.endswith(" without HD")
         need((folder / name).is_file(), f"{name} is not in the folder")
         entry = files.Entry(name, (folder / name).read_bytes())
         need(entry.data, f"{name} is empty")

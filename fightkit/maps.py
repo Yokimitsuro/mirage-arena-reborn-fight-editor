@@ -21,16 +21,16 @@ def new_map(mod, name, like, game, center, radius, height, number=None):
     number = number or mod.maps.get(plain(name)) or free_number(name, OWN_MAPS, mod.maps.values())
     need(number in OWN_MAPS, f"{number}: a map of a mod's goes from 27 to 99")
     target = f"vs{number}"
-    copy_map(mod, game, source, target)
-
     path, target_path = f"arc/preset/vs/{source}ex.arc", f"arc/preset/vs/{target}ex.arc"
     if center:
-        mod.write(target_path, new_places(target, game, center, radius, height))
+        places = new_places(target, game, center, radius, height)
     else:   # The Arena's own places, and what else it puts there.
         rounds = {f"{source}-{group}_.olo" for group in ("e04", "b01", "b02", "b03")}
         need(game.find(path) and rounds <= {entry.name for entry in files.read_archive(game.read(path), path)},
              f"{like} has no places for a fight of the Arena: say where it is with --center x y z (and --radius)")
-        mod.write(target_path, game.read(path).replace(source.encode(), target.encode()))
+        places = game.read(path).replace(source.encode(), target.encode())
+    copy_map(mod, game, source, target)
+    mod.write(target_path, places)
     mod.add("map", name, number)
     picture = next((place for place, code in arena.MAPS.items() if code == known), f"{file_name(name, '.png')}")
     print(f"\nIn a fight:\n   map: {name}\n   map picture: {picture}"

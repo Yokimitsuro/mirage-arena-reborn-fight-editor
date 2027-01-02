@@ -30,4 +30,4 @@ def write_head(path, given):
     kept = [line for line in before.splitlines() if line.partition(":")[0] not in (*HEAD, "game") and line.strip()]
     lines = [f"{key}: {json.dumps(' '.join(str(given.get(key, '')).split()), ensure_ascii=False)}" for key in HEAD]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines + ["game: bbs"] + kept) + "\n" + after, encoding="utf-8", newline="\n")
+    path.write_bytes(("\n".join(lines + ["game: bbs"] + kept) + "\n" + after).encode("utf-8"))

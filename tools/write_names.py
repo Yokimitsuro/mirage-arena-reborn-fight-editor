@@ -79,5 +79,5 @@ if __name__ == "__main__":
     right = FILE.is_file() and FILE.read_text("utf-8") == text()
     if "--check" in sys.argv:
         sys.exit(0 if right else "docs/names.md is old: python tools/write_names.py")
-    FILE.write_text(text(), "utf-8", newline="\n")
+    FILE.write_bytes(text().encode("utf-8"))
     print("Written." if not right else "The same.")
