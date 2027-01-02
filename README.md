@@ -19,6 +19,14 @@ The second step is what lets you see the maps and the characters, and make bosse
 
 It is in English and Spanish. Everything stays in your computer: what it remembers is in `%LOCALAPPDATA%\Mirage Arena Fight Editor`, or in a `settings.json` beside the program if you put one there.
 
+## The guide
+
+[**docs/guide.md**](docs/guide.md) ([en español](docs/guia.md)) explains all that a fight can have, step by step and with every word: rounds, songs, scenes, how a boss fights, effects, and your own bosses, enemies and maps. Then there are:
+
+- [A fight from scratch](docs/from-scratch.md) ([en español](docs/desde-cero.md)): a boss whom the game does not have, with his own model, animations, sounds and way of fighting.
+- [Names](docs/names.md) of every enemy, boss, move, map and song.
+- [Examples](examples) to copy.
+
 ## Your first fight
 
 1. **New mod**: choose an empty folder and give it a name.
@@ -60,7 +68,8 @@ With Python 3.8 or later, `python editor.py` opens the editor in your browser, o
 - `editor.py` and `desk/`: a small local server, only Python's standard library. It answers only to this computer and only to the page that it opened. `desk/desk.py` has all that the page can ask for.
 - `web/`: the page, without dependencies nor a build step. `core/` has what is open and its changes, `formats/` the texts of a fight, `game/` the game's own files, `view/` the drawing in 3D, `pages/` a page for each kind of text, `shell/` and `ui/` what is around them, and `words/` the languages.
 - `windows/`: the program. It shows the page in a window of its own, and has Python and the editor inside.
-- `fightkit/`: a copy of FightKit, which decides what a fight can have and writes the mod. It is kept in the mod's source; `python tools/update_fightkit.py <its folder>` brings the latest one. It works from the command line too. `Library.lua` and its parts, in `lua/`, are what the scripts of the bosses are written with.
+- `fightkit/`: a copy of FightKit, which decides what a fight can have and writes the mod. It is kept in the mod's source; `python tools/update_fightkit.py <its folder>` brings the latest one. It works from the command line too, as [the guide](docs/guide.md) says. `Library.lua` and its parts, in `lua/`, are what the scripts of the bosses are written with.
+- `docs/` and `examples/`: the guide, in two languages that have to say the same. `python tools/write_names.py` writes the list of names again.
 - Tests: `python -m unittest discover tests` and `node --test`.
 
 `python tools/build_exe.py` makes `dist/Mirage-Arena-Fight-Editor.exe`. It needs Windows, Python from [python.org](https://www.python.org/downloads/windows/) and [Rust](https://rustup.rs).

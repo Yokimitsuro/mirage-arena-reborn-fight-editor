@@ -1,0 +1,16 @@
+# Everything here is the game's: who comes, where, and what is heard.
+name: The Long Night
+name es: La larga noche
+map: Skull Rock
+stars: 2
+level: 10
+
+round: Flood x4 then Scrapper x3
+
+# This one is in another place, with another song. The next one is back on Skull Rock.
+round: Bruiser x2, Red Hot Chili x2
+round map: Summit
+round music: Black Powder
+
+# The last one: he comes in with his scene and his song, and there is nothing to say.
+round: Vanitas Remnant

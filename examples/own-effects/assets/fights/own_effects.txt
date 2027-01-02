@@ -1,0 +1,10 @@
+# What the game does not have, seen: three effects made of one picture, dot.png.
+name: The Blue Star
+name es: La estrella azul
+map: Arena
+stars: 3
+level: 14
+round: Master Xehanort
+script Master Xehanort: blue_star.lua
+effects: aura, star, burst
+walls: arena.walls

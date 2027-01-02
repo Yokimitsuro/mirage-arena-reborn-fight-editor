@@ -1,0 +1,10 @@
+# Small lights that go up around him, until somebody stops them.
+picture: dot.png
+color: 90 160 255 to 20 40 160
+amount: 30 a second
+size: 0.3 to 0.05
+lasts: 1
+fades: 0.1 0.5
+from: 0 to 0.7
+goes: up 10
+speed: 1.5

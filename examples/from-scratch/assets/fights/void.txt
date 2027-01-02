@@ -1,0 +1,12 @@
+# The README beside these folders says what to do before finish: he needs files.
+name: The Void Knight
+name es: El caballero del vacío
+map: Arena
+stars: 4
+level: 15
+round: Neoshadow x4
+round: Void Knight
+script Void Knight: void_knight.lua
+scene Void Knight: void_knight.scene
+effects: slash
+boss picture: Neoshadow          # Until you have one of his: a PNG beside this.

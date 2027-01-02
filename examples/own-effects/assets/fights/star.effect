@@ -1,0 +1,16 @@
+# What he throws. The light itself, which goes with the shot...
+layer: light
+picture: dot.png
+color: 200 230 255
+size: 0.9
+lasts: always
+
+# ...and what it leaves behind.
+layer: trail
+picture: dot.png
+color: 90 160 255 to 20 40 160
+amount: 40 a second
+size: 0.5 to 0.05
+lasts: 0.5
+fades: 0 0.3
+stays: yes

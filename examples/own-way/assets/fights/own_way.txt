@@ -1,0 +1,10 @@
+# A boss of the story, with a scene and a way of fighting that are written here.
+name: The Patient Master
+name es: El maestro paciente
+map: Arena
+stars: 4
+level: 16
+round: Flood x4, Bruiser
+round: Master Eraqus
+scene Master Eraqus: patient_master.scene
+script Master Eraqus: patient_master.lua

@@ -1,0 +1,17 @@
+# Where it strikes, and on the walls: a ring of light that opens, and sparks.
+layer: light
+picture: dot.png
+color: 160 200 255
+size: 0.5 to 3
+lasts: 0.3
+fades: 0 0.25
+
+layer: sparks
+picture: dot.png
+color: 200 230 255 to 40 80 220
+amount: 16
+size: 0.25 to 0.05
+lasts: 0.6
+fades: 0 0.3
+goes: out
+speed: 5 to 1

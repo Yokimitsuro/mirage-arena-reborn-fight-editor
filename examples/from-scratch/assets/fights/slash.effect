@@ -1,0 +1,6 @@
+# A blow that is seen: use a picture of yours instead of the dot.
+picture: dot.png
+color: 200 120 255 to 60 0 160
+size: 1.2 to 2.2
+lasts: 0.2
+fades: 0 0.15

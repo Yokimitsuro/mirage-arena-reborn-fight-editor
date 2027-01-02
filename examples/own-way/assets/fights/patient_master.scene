@@ -1,0 +1,17 @@
+# Seven seconds, 30 frames each. Metres from the boss: x to his left, y up, z in front of him.
+scene 210
+hidden                                                     # Nobody sees him before.
+
+# From a white light, and there he is: from below, coming nearer. His song starts.
+  0 white 25
+  0 camera boss 0 0.4 5 sees 0 1.2 0 angle 35
+  0 music
+ 70 moves 0 1.5 2.2 sees 0 1.6 0
+
+# He raises his guard, seen from one side.
+ 71 camera boss 2.5 1.2 2 sees 0 1.3 0 angle 40
+ 75 plays guard
+150 moves 2 1.3 2.6
+
+# And over the shoulder of each player, who sees their own.
+151 camera player 0.9 1.9 -2.6 sees 0 1.2 6 angle 55

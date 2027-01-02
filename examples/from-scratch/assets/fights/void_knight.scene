@@ -1,0 +1,10 @@
+# Five seconds. He has no scene of his own: without this one he would just be there.
+scene 150
+hidden 30
+  0 camera boss 1.5 0.3 2.5 sees 0 1.5 0 angle 40
+ 20 white 20                                               # It covers him as he comes out, at 30.
+ 30 music
+ 70 moves 0.8 1.6 1.8 sees 0 1.6 0
+ 71 camera boss -3 1.5 4 sees 0 1.2 0 angle 45
+ 75 plays slash
+150 moves -2 1.3 3.5
