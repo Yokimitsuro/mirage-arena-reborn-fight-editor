@@ -6,7 +6,7 @@ import arena
 import gamefiles as files
 import scenes
 from gamefiles import Wrong, need
-from library import first_script
+from library import blank_script, first_script
 from mod import PREFIX, TAKEN, TAKEN_ENEMIES, archive_of, free_number, need_name, own, own_boss
 from texts import file_name, lookup, plain
 
@@ -14,10 +14,11 @@ from texts import file_name, lookup, plain
 SCENE, PLATE = re.compile(r"ex(\d\d)_ms000s\.exa$"), re.compile(r"b(\d\d)vs00m\.tm2$")
 SCENE_NUMBERS = set(range(21, 26))   # The online mod's.
 SCENE_PLACES = {"b20ex00": "0 0 -3.5"}   # Where each stands in his, facing +Z.
+BLANK = b"-- All there is of him is in the script of the fight.\n"
 
 
-def new_boss(mod, name, like, game, code=None, script=None, entrance=False, plate=False):
-    """Every file of a boss under another name, and a script to start from."""
+def new_boss(mod, name, like, game, code=None, script=None, entrance=False, plate=False, blank=False):
+    """Every file of a boss under another name, and a script to start from. blank: with nothing of how the other fights."""
     need_name("boss", name)
     known = lookup({boss: arena.STORY_BOSSES[boss] for boss in arena.COPIED})
     source = known.get(plain(like)) or (like.lower() if game.mod else None)
@@ -27,20 +28,22 @@ def new_boss(mod, name, like, game, code=None, script=None, entrance=False, plat
     need(own_boss(code) and code[PREFIX:] == source[PREFIX:],
          f"{code}: it is b, two digits, ex and {source[PREFIX:]}. Free: "
          + ", ".join(f"b{n:02d}" for n in range(1, 100) if n not in TAKEN))
+    need(not blank or known.get(plain(like)), f"--blank goes with {', '.join(arena.COPIED)}: what there is in the files of "
+                                              "the others is not known")
     need(game.mod or not (entrance or plate), "--entrance and --plate need --from: the assets of Mirage Arena Reborn")
     copy = Copy(mod, game, source, code)
     if entrance:
         copy.scene, scene_text = find_entrance(game, source)
     copy.write_all(plate)
     need(copy.script, f"{like} has no script of its own")
-    copy.write_script(script)
+    copy.write_script(script, blank)
     mod.add("boss", name, code)
 
     example, shown = mod.fights / file_name(name, ".lua"), mod.fights / file_name(name, ".scene")
     if entrance and not shown.exists():
         mod.write(f"fights/{shown.name}", (scenes.FILE_HELP.format(name=name) + scene_text).encode())
     if not script and not example.exists():
-        mod.write(f"fights/{example.name}", first_script(name, source).encode())
+        mod.write(f"fights/{example.name}", (blank_script if blank else first_script)(name, source).encode())
     face = {code: boss for boss, code in {**arena.STORY_BOSSES, **arena.OTHER_FACES}.items()}.get(source)
     print(f'\nIn a fight:\n   round: {name}' + ("" if script else f"\n   script {name}: {example.name}")
           + (f"\n   boss picture: {face}    (or a PNG of yours)" if face else "")
@@ -121,8 +124,8 @@ class Copy:
         for folder in files.LANGUAGES if plate else ():
             self.write_plate(f"{folder}/boss/{self.source}.arc")
 
-    def write_script(self, own):
-        data = pathlib.Path(own).read_bytes() if own else self.renamed(self.game.read(self.script))
+    def write_script(self, own, blank=False):
+        data = BLANK if blank else pathlib.Path(own).read_bytes() if own else self.renamed(self.game.read(self.script))
         self.mod.write(f"lua/{self.code}.lub", files.pad_script(data))
 
     def renamed(self, data):

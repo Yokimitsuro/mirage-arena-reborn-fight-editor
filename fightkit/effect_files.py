@@ -241,9 +241,9 @@ def write_dds(planes, width, height):
         "<8I", 32, 0x41, 0, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + struct.pack("<5I", 0x1000, 0, 0, 0, 0) + bytes(pixels)
 
 
-def picture_size(side):
+def picture_size(side, most=LARGEST):
     """The console wants powers of two."""
-    return min(LARGEST, 1 << round(math.log2(max(side, 8))))
+    return min(most, 1 << round(math.log2(max(side, 8))))
 
 
 def aligned(data):

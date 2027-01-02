@@ -12,6 +12,8 @@ def files(folder):
 
 def main(source, check=False):
     ours, theirs = files(HERE), files(pathlib.Path(source) / "Tools/FightKit")
+    if "fightkit.py" not in theirs:
+        sys.exit(f"{source} is not the mod's source: it has no Tools/FightKit")
     changed = sorted(name for name in {*ours, *theirs} if ours.get(name) != theirs.get(name))
     for name in changed if not check else []:
         if name in theirs:

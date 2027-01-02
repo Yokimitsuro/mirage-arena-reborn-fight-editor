@@ -75,6 +75,15 @@ assets of Mirage Arena Reborn. --plate brings the plate with the name too:
 What goes along with it is then a text of yours, dark_eraqus.scene: when the music starts, the
 sounds, the light. The lines it can have are in it.
 
+Somebody whom the game has not got: a boss with nothing of how the other fights, and his model,
+his animations and his sounds taken apart, for you to put others in their place:
+
+    python fightkit.py boss   <mod> "Void Knight" --like "Master Eraqus" --blank
+    python fightkit.py unpack <mod> "Void Knight"      to pieces/void_knight, in your mod
+    python fightkit.py pack   <mod> "Void Knight"      back into it, and it says what does not fit
+
+Those two work on an enemy or a map of yours too. docs/guide.md, in the editor, tells it all.
+
 <mod>   the folder of your mod
 <bbs>   Birth by Sleep's files, extracted from the game (the folder that has arc and lua)
 <dt>    the game's Image/dt folder; only the list of HD textures is read from it
@@ -94,6 +103,7 @@ from gamefiles import Game, Wrong, need
 from library import moves_of
 from maps import new_map
 from mod import Mod
+from pieces import pack, unpack
 from starters import new_effect, new_scene, new_walls
 
 SETTINGS = pathlib.Path(__file__).resolve().parent / "fightkit.json"
@@ -148,7 +158,9 @@ def commands():
     boss.add_argument("--code", help="the name of its files, like b21ex00 (a free one)")
     boss.add_argument("--from", dest="from_mod", metavar="ASSETS",
                       help="another mod's assets, to copy a boss that it has; --like is then b80ex02 or so")
-    boss.add_argument("--script", help="its Lua script, instead of the one that is copied")
+    how = boss.add_mutually_exclusive_group()
+    how.add_argument("--script", help="its Lua script, instead of the one that is copied")
+    how.add_argument("--blank", action="store_true", help="with no script of its own: yours says all it does")
     boss.add_argument("--entrance", action="store_true", help="with the scene that presents him, from the other mod's")
     boss.add_argument("--plate", action="store_true", help="and with the plate of his name, as it is there")
 
@@ -168,6 +180,11 @@ def commands():
     place.add_argument("--center", type=float, nargs=3, metavar=("X", "Y", "Z"), help="where the fight is")
     place.add_argument("--radius", type=float, default=9.0, help="how far from it there is floor (9)")
     place.add_argument("--height", type=float, default=0.0, help="how far over the center they appear")
+
+    apart = command("unpack", "takes apart a boss, an enemy or a map of the mod, for you to change its model and the rest")
+    apart.add_argument("name", help='"Dark Eraqus", or the name of its files')
+    together = command("pack", "puts it together again", game=True)
+    together.add_argument("name", help="the same one")
 
     scene = command("scene", "a scene that presents an enemy, with its cameras, to change it as you like")
     scene.add_argument("name", help='who it presents: Flood, "Master Eraqus" or a boss of yours')
@@ -199,11 +216,16 @@ def do(given):
         game_files(given)
         SETTINGS.write_text(json.dumps({"data": given.data, "game": given.game}, indent=2), encoding="utf-8")
     elif given.command == "boss":
-        new_boss(mod, given.name, given.like, game_files(given), given.code, given.script, given.entrance, given.plate)
+        new_boss(mod, given.name, given.like, game_files(given), given.code, given.script, given.entrance, given.plate,
+                 given.blank)
     elif given.command == "enemy":
         new_enemy(mod, given.name, given.like, game_files(given), given.code, given.script)
     elif given.command == "map":
         new_map(mod, given.name, given.like, game_files(given), given.center, given.radius, given.height, given.number)
+    elif given.command == "unpack":
+        unpack(mod, given.name)
+    elif given.command == "pack":
+        pack(mod, given.name, game_files(given))
     elif given.command == "scene":
         new_scene(mod, given.name)
     elif given.command == "effect":
