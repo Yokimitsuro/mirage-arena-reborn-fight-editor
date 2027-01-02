@@ -147,11 +147,13 @@ class TheFourPlatforms(WithAMod):
         self.assertTrue(all(one["ready"] for one in self.desk.platforms().values()))
 
     def test_a_file_of_the_games_needs_the_mod_manager(self):
-        file = self.folder / "assets/arc/boss/b99ex00.arc"
-        file.parent.mkdir(parents=True)
-        file.write_bytes(b"ARC\0")
-        platforms = self.finished()["platforms"]
-        self.assertEqual([one["needs"] for one in platforms.values()], ["manager", "manager", "console_manager", "console_manager"])
+        for name in ("arc/boss/b99ex00.arc", "sound/win/se/act/se0495.win32.scd"):
+            file = self.folder / "assets" / name
+            file.parent.mkdir(parents=True)
+            file.write_bytes(b"ARC\0")
+            platforms = self.finished()["platforms"]
+            self.assertEqual([one["needs"] for one in platforms.values()], ["manager"] * 2 + ["console_manager"] * 2, name)
+            file.unlink()
 
     def test_names_that_a_console_does_not_find(self):
         file = self.folder / "assets/arc/boss/Mi jefe.arc"

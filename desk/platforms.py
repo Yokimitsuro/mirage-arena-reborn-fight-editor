@@ -10,7 +10,7 @@ from .project import told
 
 COMPUTERS, CONSOLES = ("steam", "epic"), dict(zip(("switch", "switch2"), FOLDERS))
 PLAIN_NAME = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*$")
-OF_THE_GAME = ("arc/", "lua/", "remastered/")
+OF_THE_GAME = ("arc/", "lua/", "remastered/", "sound/")
 ON_CONSOLE = {"fights/": "bbsonline/fights/", "kh1fx/": "kh1fx/"}    # Where the online mod looks for them there.
 FRONT = ("mod.yml", "icon.png", "preview.png")
 
